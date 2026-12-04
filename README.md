@@ -2,66 +2,205 @@
 
 **Read the ebooks you already keep in your own cloud, on any device, with no store and no lock-in.**
 
-Shelf is a free, installable web app that turns a folder in your Google Drive (say, `Books/`) into a library. Browse it, search it, and read EPUB and PDF books. Downloaded books are "checked out" for offline reading, and Return to Shelf frees the space again. Your books stay in your cloud, untouched.
+Shelf is a free, installable web app that turns a folder in your Google Drive (say, `Books/`) into a library. Browse it, open a book, and read. Books you open are kept on the device for offline reading, and your place follows you between devices. Your books stay in your Drive, untouched.
 
-> **Status:** v0.1 preview: setup, Google sign-in, browsing your books folder, and opening EPUBs and PDFs (basic viewer). Not ready for everyday use yet.
+- **Live app:** https://hightechforms.github.io/shelf/
+- **Status:** v0.5 "Read for real", in daily use (see [Roadmap](#roadmap)).
+- **Works on:** Android (Chrome) and desktop Chrome or Edge on Windows, Mac and Linux. iPhone and iPad are not supported.
 
-## Features (planned for v1)
+## Contents
 
-- **Your folder is the library.** Organize books in Google Drive however you like; Shelf mirrors it and never changes your files.
-- **One Library screen.** Fuzzy search over titles, authors, subjects and more. Group by folder, author, topic, fiction or nonfiction, or subject, and filter by Checked Out, Unread, Finished and others.
-- **Book details filled in automatically** from the book itself and from free services (Open Library, plus Google Books if you add a key). Fix match corrects a wrong lookup.
-- **Check out and return.** Opening a book downloads it for offline reading; Return to Shelf removes the local copy whenever you like.
-- **A comfortable reader** with themes, fonts, paginated or scroll mode, and long-press dictionary lookup.
-- **Your place follows you.** Reading progress syncs between devices through a hidden folder in your own Google Drive.
-- **Installs like an app** on Android and desktop (Windows, Mac, Linux). Updates download in the background; Shelf shows an **Update** button when one is ready (also in Settings).
+- [What it does today](#what-it-does-today)
+- [Privacy](#privacy)
+- [Getting started](#getting-started)
+- [Using Shelf](#using-shelf)
+- [Troubleshooting](#troubleshooting)
+- [Roadmap](#roadmap)
+- [Development](#development)
+- [How it works](#how-it-works)
+- [Credits](#credits)
+- [License](#license)
 
-iPhone and iPad are not supported.
+## What it does today
+
+- **Your folder is the library.** Shelf shows your books folder as you keep it in Google Drive: subfolders, books, and nothing else. It never uploads, renames, moves or deletes anything there.
+- **Formats:** EPUB, PDF, plain text (`.txt`) and single-file web pages (`.htm`, `.html`, `.xhtml`).
+- **Covers or a list.** Books show as covers (made from the book itself once it has been opened on any of your devices; others get a coloured title card), or as a compact list. A ring shows how far through each book you are, and a check marks books that are on this device.
+- **Continue reading.** The books you're partway through sit at the top of the Library, latest first.
+- **Offline reading.** Opening a book downloads it once and keeps it on the device; after that it opens instantly, online or not. If the file changes in Drive, the new version is fetched the next time you open it.
+- **A comfortable reader:**
+  - Themes: Auto (follows your device), Light, Sepia, Dark and Black. The whole app follows the theme.
+  - Fonts: the book's own, Literata, Atkinson Hyperlegible, Serif or Sans-serif; text size, line spacing and margins.
+  - Pages or Scroll layout, with tap zones, swipes and arrow keys.
+  - Contents for EPUBs, text files and web pages. PDFs list their own bookmarks, plus Go to start and Go to page.
+  - Blank pages left by some EPUBs are skipped (Settings → Reading → Show blank pages turns them back on).
+  - PDFs: one page per screen fitted to the screen, or a vertical scroll fitted to the width; optional "dark pages" in the Dark and Black themes.
+- **Your place follows you.** Reading positions sync between your devices through a hidden folder in your own Google Drive. If another device is further along, Shelf offers to jump there.
+- **Installs like an app,** with its own icon and window. Updates download in the background, and Shelf shows an **Update** button when one is ready.
 
 ## Privacy
 
-There is no Shelf server. The app runs entirely in your browser and talks directly to Google. Your books, your sign-in and your reading data never pass through anyone else, and there is no tracking or analytics.
+There is no Shelf server. The app is a set of static files on GitHub Pages; once loaded, it runs entirely in your browser and talks directly to Google. Your books, your sign-in and your reading data never pass through anyone else, and there is no tracking or analytics.
 
-## Getting started (once v0.1 is out)
+Shelf asks Google for two permissions, and nothing else:
 
-Because Shelf reads a folder you already have, Google requires each person to connect it through their **own** free Google Cloud project. The in-app setup wizard walks you through it in about 10 minutes:
+| Permission | Why |
+| --- | --- |
+| See your Google Drive files (`drive.readonly`) | To list and download the books in your books folder. Read-only: Shelf can't change your files. |
+| Its own hidden app folder (`drive.appdata`) | To sync reading positions and covers between your devices. Nothing else in your Drive can see this folder, and Shelf can't see anything else through it. |
 
-1. Create a Google Cloud project (free, no credit card).
-2. Turn on the Google Drive API (and optionally the Books API).
-3. Set up the consent screen and add yourself as a test user.
-4. Create an OAuth client ID (type "Web application") with Shelf's address as an authorized JavaScript origin.
-5. Paste the client ID into Shelf, sign in, and pick your books folder.
+What's kept where:
 
-Google shows a "Google hasn't verified this app" notice the first time. That's expected: it is your own app, and you approve it once.
+| Where | What |
+| --- | --- |
+| This device (browser storage) | Downloaded books, folder listings, covers, reading positions, settings, your client ID and a short-lived sign-in token |
+| Your Drive's hidden app folder | One small file per book for its reading position (`progress-….json`) and one for its cover (`cover-….json`) |
+| Your books folder | Nothing. Shelf only reads it |
+
+Signing out removes the downloaded books, listings and covers from the device. Reading positions stay, so they're there if you sign in again.
+
+## Getting started
+
+Shelf reads a folder you already have, so Google requires each person to connect it through their **own** free Google Cloud project. The setup wizard in the app walks you through it, step by step, in about 10 minutes:
+
+1. **Create a Google Cloud project.** Free, no credit card.
+2. **Turn on the Google Drive API.**
+3. **Set up the consent screen,** and add yourself as a test user.
+4. **Create an OAuth client ID** of type "Web application", with `https://hightechforms.github.io` as an authorized JavaScript origin.
+5. **Paste your client ID into Shelf and sign in,** then pick your books folder.
+
+Google shows a "Google hasn't verified this app" notice the first time. That's expected: it's your own app, and you approve it once.
+
+To use Shelf on another device, open the same address there, paste the same client ID (Settings → Client ID → Copy, on a device that's already set up) and sign in.
+
+**Install it as an app:** in Chrome on Android, open the menu and choose **Add to Home screen** or **Install app**. On desktop Chrome or Edge, use the install icon at the right of the address bar.
+
+## Using Shelf
+
+**Library**
+
+- Tap a folder to open it; the back arrow or your device's Back goes up again.
+- The switch at the top toggles between covers and a list (remembered per device). Refresh reloads the folder from Drive.
+- Folders load instantly from the last saved listing, and refresh from Drive in the background. Offline, you see the folder as it was, with books that aren't on the device faded.
+
+**Reader**
+
+- Tap the left or right third of the screen (or swipe, or use the arrow keys) to turn pages. Tap the middle for the toolbar.
+- **Aa** opens reading settings: theme, font, size, spacing, margins and layout, plus Dark pages for PDFs.
+- **Contents** lists chapters (EPUB, text, HTML) or bookmarks (PDF), with Go to start and Go to page for PDFs.
+- Your position is saved as you read and synced to your other devices.
+
+**Settings**
+
+- **Google Drive:** your account, books folder and client ID (with Copy and Change), and Sign out.
+- **Theme** for the app and your books.
+- **Reading:** Show blank pages.
+- **Books on this device:** how many and how much space, and Remove all downloaded books. They stay in Drive and download again when you open them.
+- **App:** the version, and Check for updates.
+- **Diagnostics:** a sign-in log that helps track down connection problems.
+
+**Signing in again.** Google's sign-in lasts about an hour. When it has run out, Shelf renews it silently the first time you tap something, or shows a **Reconnect to Google Drive** button if Google needs you to confirm. Reading downloaded books never needs a connection.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| "Google hasn't verified this app" | Expected for your own Google Cloud project. Choose **Continue**. |
+| **Reconnect to Google Drive** button | Tap it and confirm in Google's window. Your books and places are unaffected. |
+| Sign-in window doesn't appear | Allow pop-ups for the Shelf address. |
+| "This book isn't on this device yet" | You're offline, and the book hasn't been opened on this device. Open it once while online. |
+| A new folder or book doesn't show | Tap Refresh in the Library. |
+| No **Update** button after a release | Settings → App → Check for updates, or close and reopen the app. |
+| Error about the client ID or origin | Check that the client ID's authorized JavaScript origins include `https://hightechforms.github.io` (no path, no trailing slash). |
+| A PDF won't open | Password-protected PDFs aren't supported yet. |
+
+## Roadmap
+
+| Phase | What's in it | Status |
+| --- | --- | --- |
+| v0.1 Prove the risk | Setup wizard, Google sign-in, browse the books folder, open EPUB and PDF | Done |
+| **v0.5 Read for real** | Covers, themes and fonts, offline reading, position sync, TXT and HTML | **Current**: two weeks of daily use before moving on |
+| v0.6 or later (not scheduled) | PDF Text view: convert a PDF into a reflowable book on the device, with a report on what won't convert well | To decide after real use |
+| v1.0 Feels native | Gestures, text selection with Define (dictionary lookup), Return to Shelf, faster PDFs, Library search, grouping and filters with book details from Open Library and Google Books, Fix match, install prompts | Planned |
+| v1.1 and later | OneDrive, a quicker setup mode, Dropbox and WebDAV, highlights, comics | Ideas |
+
+The full design is in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Development
 
-Built with TypeScript, Vite and Svelte, rendered with foliate-js (EPUB) and PDF.js (PDF), and deployed to GitHub Pages with GitHub Actions.
-
-- Design spec: [`docs/SPEC.md`](docs/SPEC.md)
-- Guidance for Claude Code: [`CLAUDE.md`](CLAUDE.md)
-
-Requires Node 24.
+Built with TypeScript, Svelte 5 and Vite. Requires Node 24.
 
 ```sh
 npm install
 npm run dev      # http://localhost:5173/shelf/
-npm run check    # type-check
+npm run check    # type-check (svelte-check)
 npm test         # unit tests (Vitest)
 npm run build    # production build in dist/
+npm run preview  # serve the build locally
+npm run icons    # regenerate app icons from public/icons/icon.svg
 ```
 
-For local sign-in, add `http://localhost:5173` as a second authorized JavaScript origin on your OAuth client.
+To sign in locally, add `http://localhost:5173` as a second authorized JavaScript origin on your OAuth client.
 
-Every push to `main` is built, tested and published to GitHub Pages by `.github/workflows/deploy.yml`. EPUB rendering uses foliate-js, vendored at a pinned commit in `vendor/foliate-js/` (see its `SHELF.md`).
+**Deploying.** Every push to `main` is type-checked, tested, built and published to GitHub Pages by [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). Vite's `base` is `/shelf/`, matching the repository name. There's nothing else to run or pay for.
+
+**Project layout**
+
+```
+src/
+  main.ts, App.svelte     start-up and routing (hash routes)
+  screens/                Welcome, Setup, PickRoot, Library, Reader, Settings, Diagnostics
+  components/             icons, covers, update and reconnect chips, problem messages
+  lib/sources/            the cloud adapters; only code here knows it's Google Drive
+  lib/library/            listings, checkout, covers, reading progress
+  lib/reader/             foliate-js (EPUB, TXT, HTML) and PDF.js wrappers, reading settings
+  lib/storage/            OPFS (book files) and IndexedDB (everything else)
+  lib/sync/               position and cover sync through the app folder
+vendor/foliate-js/        EPUB engine, vendored at a pinned commit (see SHELF.md)
+docs/SPEC.md              the design spec
+CLAUDE.md                 working rules for Claude Code (also a good summary for people)
+```
+
+**Ground rules** (from [`CLAUDE.md`](CLAUDE.md)):
+
+- No server code of any kind, and nothing that costs money to run.
+- Never modify the user's books; the only writes go to the hidden app folder.
+- Request only `drive.readonly` and `drive.appdata`.
+- Never commit a client ID or API key; each user supplies their own at runtime.
+- No analytics, tracking or third-party scripts.
+- Ask before adding a dependency, and build only the current roadmap phase.
+
+## How it works
+
+```
+GitHub Pages ──(install and updates)──▶ Shelf on your device
+  Screens          Library · Reader · Settings
+  Reading          foliate-js (EPUB, TXT, HTML) · PDF.js (PDF)
+  Library          listings, checkout, covers, progress
+  On the device                       Source adapter ──▶ Google Drive: your books folder (read-only)
+    OPFS: downloaded books              (Google Drive)    Google Drive: hidden app folder (sync)
+    IndexedDB: listings, progress, covers
+    Cache: the app itself
+```
+
+- **Sign-in** uses Google Identity Services' browser token flow with the client ID you paste in. Tokens last an hour and are renewed only when you tap something, so Google's window never pops up mid-book.
+- **Listings** are saved on the device, shown at once, and refreshed from Drive when a fresh token is available.
+- **Checkout:** a book is downloaded on first open and kept in the browser's private file storage (OPFS). Its Drive version is recorded, so a changed file is fetched again.
+- **Sync:** one small JSON file per book in the app folder. Shelf pulls first, then pushes; the newest position wins.
+- **Text and HTML** are turned into an in-memory book (paragraphs, chapters and contents) that foliate-js shows like an EPUB. Web pages are stripped of scripts, styles and forms first.
+- **The app shell** is cached by a service worker (vite-plugin-pwa), so Shelf starts offline and updates when you tap Update.
 
 ## Credits
 
 - [foliate-js](https://github.com/johnfactotum/foliate-js) (MIT): EPUB rendering
 - [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0): PDF rendering
-- [Open Library](https://openlibrary.org/developers/api): book data
-- [Free Dictionary API](https://dictionaryapi.dev): definitions
+- [Svelte](https://svelte.dev) (MIT) and [Vite](https://vite.dev) (MIT)
+- [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) (MIT) and Workbox (MIT): offline app shell and updates
+- [idb-keyval](https://github.com/jakearchibald/idb-keyval) (Apache 2.0): IndexedDB storage
+- [Literata](https://github.com/googlefonts/literata) and [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) (SIL Open Font License), via [Fontsource](https://fontsource.org)
+
+Planned for v1.0: [Open Library](https://openlibrary.org/developers/api) and Google Books for book details, and the [Free Dictionary API](https://dictionaryapi.dev) for definitions.
 
 ## License
 
-To be decided (MIT suggested).
+To be decided (MIT suggested). Bundled libraries and fonts keep their own licenses, listed above.
