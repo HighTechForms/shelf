@@ -12,6 +12,8 @@ export interface EpubStyle {
   lineHeight: number;
   margin: Margin;
   layout: Layout;
+  /** Turn past pages with nothing on them (paged layout only). */
+  skipBlank: boolean;
 }
 
 export interface TocItem {
@@ -67,6 +69,12 @@ function bookCss(s: EpubStyle): string {
   body, p, li, blockquote, dd { line-height: ${s.lineHeight} !important; }
   p, li, blockquote, dd { hyphens: auto; -webkit-hyphens: auto; }
 `;
+}
+
+/** Whether the visible part of a page has no words or pictures. */
+function isBlank(range: Range): boolean {
+  if (range.toString().trim()) return false;
+  return !range.cloneContents().querySelector('img, svg, image, video, canvas, table, hr, math');
 }
 
 export async function openEpub(container: HTMLElement, file: File, opts: EpubOptions): Promise<EpubReader> {
@@ -159,8 +167,42 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
   container.addEventListener('click', onMarginClick);
   container.addEventListener('mousemove', onMarginMove);
 
-  view.addEventListener('relocate', ((e: CustomEvent<{ fraction?: number; cfi?: string; tocItem?: { href?: string } }>) => {
-    if (e.detail.cfi) opts.onRelocate?.(e.detail.fraction ?? 0, e.detail.cfi, e.detail.tocItem?.href);
+  let style = opts.style;
+  // Blank pages: a chapter that ends right at a page's end, or a forced page
+  // break, can leave a page with nothing on it. Keep going the way the reader
+  // was going (judged by position, so swipes count too). A few in a row at
+  // most, so a book of empty pages can't spin forever.
+  // foliate reports a new chapter's first page several times while it lays
+  // the chapter out, and ignores turns for a moment after a chapter change, so
+  // the turn waits for the reports to settle and tries again if it didn't move.
+  /** Where the last page with something on it was, to tell which way we're going. */
+  let settledFraction = -1;
+  let forward = true;
+  let skips = 0;
+  let skipTimer: ReturnType<typeof setTimeout> | undefined;
+  let onBlank = false;
+  const skip = () => {
+    if (!onBlank || skips >= 6) return;
+    skips++;
+    if (forward) view.next();
+    else view.prev();
+    skipTimer = setTimeout(skip, 150);
+  };
+  view.addEventListener('relocate', ((e: CustomEvent<{ fraction?: number; cfi?: string; tocItem?: { href?: string }; range?: Range }>) => {
+    const { fraction = 0, cfi, range } = e.detail;
+    clearTimeout(skipTimer);
+    const wasBlank = onBlank;
+    onBlank = style.skipBlank && style.layout !== 'scroll' && !!range && isBlank(range);
+    // Decide the direction once, on reaching the first blank page: the
+    // position wobbles while a chapter is laid out.
+    if (onBlank && !wasBlank) forward = fraction >= settledFraction;
+    if (!onBlank) settledFraction = fraction;
+    if (onBlank && skips < 6) {
+      skipTimer = setTimeout(skip, 60);
+      return;
+    }
+    skips = 0;
+    if (cfi) opts.onRelocate?.(fraction, cfi, e.detail.tocItem?.href);
   }) as EventListener);
 
   function handleKey(ev: KeyboardEvent) {
@@ -174,6 +216,7 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
   window.addEventListener('keydown', onWindowKey);
 
   function setStyle(s: EpubStyle) {
+    style = s;
     const r = view.renderer;
     r.setAttribute('flow', s.layout === 'scroll' ? 'scrolled' : 'paginated');
     r.setAttribute('margin', '48px');
@@ -201,6 +244,7 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
     next: () => view.goRight(),
     prev: () => view.goLeft(),
     destroy() {
+      clearTimeout(skipTimer);
       window.removeEventListener('keydown', onWindowKey);
       unguardContainer();
       container.removeEventListener('click', onMarginClick);

@@ -128,6 +128,17 @@
       </section>
 
       <section class="card">
+        <h2>Reading</h2>
+        <label class="toggle">
+          <input type="checkbox" checked={$prefs.showBlankPages} onchange={(e) => setPrefs({ showBlankPages: e.currentTarget.checked })} />
+          <span>
+            Show blank pages
+            <span class="small muted">Off: EPUB pages with nothing on them are turned past.</span>
+          </span>
+        </label>
+      </section>
+
+      <section class="card">
         <h2>Books on this device</h2>
         {#if books.length}
           <p class="version">{books.length} book{books.length === 1 ? '' : 's'} · {formatSize(used)}. They open offline.</p>
@@ -163,6 +174,9 @@
 </div>
 
 <style>
+  .toggle { display: flex; gap: 0.75rem; align-items: flex-start; }
+  .toggle input { width: 1.2rem; height: 1.2rem; margin-top: 0.15rem; accent-color: var(--accent); }
+  .toggle .small { display: block; }
   .stack { display: flex; flex-direction: column; gap: 1rem; }
   h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
   .version { margin: 0 0 0.75rem; }

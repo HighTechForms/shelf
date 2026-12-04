@@ -26,6 +26,8 @@ export interface ReaderPrefs {
   pdfLayout: Layout;
   /** Invert PDF pages in the dark and black themes. */
   pdfDark: boolean;
+  /** Stop on EPUB pages with nothing on them, instead of turning past. */
+  showBlankPages: boolean;
 }
 
 export const DEFAULT_PREFS: ReaderPrefs = {
@@ -37,6 +39,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   epubLayout: 'paged',
   pdfLayout: 'paged',
   pdfDark: false,
+  showBlankPages: false,
 };
 
 export const SIZE = { min: 70, max: 200, step: 10 };
