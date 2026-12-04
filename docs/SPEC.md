@@ -340,6 +340,10 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 
 **Change, 4 Dec 2026:** basic PDF viewing moved into v0.1, because the owner's library is mostly PDFs and Gate 1 needs a week of real reading. It downloads the whole file (as for EPUB), shows one page per screen scaled to fit (turned like an EPUB) or, by a Pages/Scroll switch remembered per device, a vertical scroll fitted to the width, and has no zoom, saved position or offline copy yet; those stay in their original phases, and byte-range streaming stays in v1.0.
 
+**Gate 1, 4 Dec 2026:** passed early on the owner's approval. Logs from Android and desktop showed one sign-in per device and every renewal working (silently on a tap, or with one Reconnect tap after the app had been closed). A day-8 check covers Google's 7-day limits for apps in Testing.
+
+**v0.5 decisions, 4 Dec 2026:** bundle two reading fonts (Literata, Atkinson Hyperlegible); a temporary "Remove all downloaded books" in Settings until Return to Shelf arrives in v1.0; a "Continue reading" row at the top of the Library until the Home screen exists; table of contents for EPUBs; optional "dark pages" (inverted) for PDFs, off by default; covers for books not yet downloaded use Drive's thumbnails if that fits the no-server and CSP rules, otherwise title cards until v1.0.
+
 Each gate is a go/no-go check: if Gate 1 fails, the setup and sign-in flow is reworked before anything else is built. Phases are sized by scope, not dates; dates can be set once the open questions below are answered.
 
 ## Decisions and open questions
