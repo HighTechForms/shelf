@@ -4,6 +4,14 @@
   import { forgetLibrary } from '$lib/library/forget';
   import { onDevice, listBooks, removeAllBooks, type LocalBook } from '$lib/storage/books';
   import { formatSize } from '$lib/library/listing.svelte';
+  import { prefs, setPrefs, type Theme } from '$lib/reader/prefs';
+  const themes: { id: Theme; label: string }[] = [
+    { id: 'system', label: 'Auto' },
+    { id: 'light', label: 'Light' },
+    { id: 'sepia', label: 'Sepia' },
+    { id: 'dark', label: 'Dark' },
+    { id: 'black', label: 'Black' },
+  ];
   import { href, go, back } from '$lib/router';
   import Icon from '../components/Icon.svelte';
   import { updateReady, checkForUpdate, installUpdate, type CheckResult } from '$lib/update';
@@ -110,6 +118,16 @@
       </a>
 
       <section class="card">
+        <h2>Theme</h2>
+        <div class="themes">
+          {#each themes as t (t.id)}
+            <button class="choice" class:on={$prefs.theme === t.id} onclick={() => setPrefs({ theme: t.id })}>{t.label}</button>
+          {/each}
+        </div>
+        <p class="small muted">For Shelf and your books. Auto follows your device. Fonts and sizes are in the reader’s Aa.</p>
+      </section>
+
+      <section class="card">
         <h2>Books on this device</h2>
         {#if books.length}
           <p class="version">{books.length} book{books.length === 1 ? '' : 's'} · {formatSize(used)}. They open offline.</p>
@@ -148,6 +166,9 @@
   .stack { display: flex; flex-direction: column; gap: 1rem; }
   h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
   .version { margin: 0 0 0.75rem; }
+  .themes { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .choice { background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 0.4rem 0.9rem; min-height: 38px; font-weight: normal; }
+  .choice.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .card p.small { margin: 0.5rem 0; }
   dl { margin: 0 0 1rem; display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; }
   dt { color: var(--muted); }

@@ -37,8 +37,10 @@ img { -webkit-user-drag: none; }
   line-height: 1.45;
 }
 
+/* Themes: the app follows the reading theme (Settings or the reader's Aa).
+   No data-theme means "Auto": follow the system. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #14191c;
     --surface: #1d2428;
     --text: #e8e4dc;
@@ -51,6 +53,36 @@ img { -webkit-user-drag: none; }
     --error-bg: #3d1d1a;
     --error-text: #f4b3ab;
   }
+}
+:root[data-theme='dark'], :root[data-theme='black'] {
+  color-scheme: dark;
+  --bg: #14191c;
+  --surface: #1d2428;
+  --text: #e8e4dc;
+  --muted: #9aa6ad;
+  --line: #2d363b;
+  --accent: #8fb3c7;
+  --accent-text: #0f1417;
+  --warn-bg: #3a2f12;
+  --warn-text: #f3d68b;
+  --error-bg: #3d1d1a;
+  --error-text: #f4b3ab;
+}
+:root[data-theme='black'] {
+  --bg: #000000;
+  --surface: #0d0f10;
+  --line: #24292c;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='sepia'] {
+  color-scheme: light;
+  --bg: #efe5cc;
+  --surface: #f8f0dd;
+  --text: #3b2f20;
+  --muted: #6e5d45;
+  --line: #ddcca8;
+  --accent: #6b4a1e;
+  --accent-text: #fff8ea;
 }
 
 * { box-sizing: border-box; }

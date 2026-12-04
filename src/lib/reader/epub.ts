@@ -2,10 +2,29 @@
 // Book pages render in foliate's iframes; Shelf's CSP stops any script in the book.
 import '$foliate/view.js';
 import type { View } from '$foliate/view.js';
+import { fontFaces, fontStack, MARGINS, PAGE, type FontChoice, type Layout, type Look, type Margin } from './prefs';
+
+/** How the book looks; applied on open and live from the Aa panel. */
+export interface EpubStyle {
+  look: Look;
+  font: FontChoice;
+  size: number;
+  lineHeight: number;
+  margin: Margin;
+  layout: Layout;
+}
+
+export interface TocItem {
+  label: string;
+  href: string;
+  subitems?: TocItem[];
+}
 
 export interface EpubReader {
-  /** Go to a CFI. */
-  goTo(cfi: string): Promise<void>;
+  /** Go to a CFI or a table-of-contents href. */
+  goTo(target: string): Promise<void>;
+  setStyle(style: EpubStyle): void;
+  toc(): TocItem[];
   next(): Promise<void>;
   prev(): Promise<void>;
   destroy(): void;
@@ -16,14 +35,26 @@ export interface EpubOptions {
   onCenterTap?: () => void;
   /** Where to open: a CFI saved earlier. */
   startAt?: string;
-  onRelocate?: (fraction: number, cfi: string) => void;
+  style: EpubStyle;
+  /** `tocHref` is the current chapter's entry in the table of contents. */
+  onRelocate?: (fraction: number, cfi: string, tocHref?: string) => void;
   onKey?: (e: KeyboardEvent) => void;
 }
 
-// v0.1 has no themes; this just gives a calm, readable default.
-const BOOK_CSS = `
+/** Styles injected into every chapter. Colours are forced so themes work on
+ * books that set their own; fonts, size and spacing only when chosen. */
+function bookCss(s: EpubStyle): string {
+  const page = PAGE[s.look];
+  const family = fontStack(s.font);
+  return `
   @namespace epub "http://www.idpf.org/2007/ops";
-  html { color-scheme: light; }
+  ${fontFaces()}
+  html { color-scheme: ${page.dark ? 'dark' : 'light'}; background: ${page.bg} !important; color: ${page.text} !important; }
+  body { background: transparent !important; color: inherit !important; font-size: ${s.size}% !important; }
+  body *:not(a):not(svg):not(svg *) { color: inherit !important; background-color: transparent !important; border-color: currentColor; }
+  a[href], a[href] * { color: ${page.link} !important; }
+  ${family ? `body, body *:not(code):not(pre):not(kbd):not(samp):not(tt) { font-family: ${family} !important; }` : ''}
+  ${page.dark ? 'img, svg { filter: brightness(0.85); }' : ''}
   /* No text selection until v1.0 adds long-press Define; then this becomes
      user-select: text (SPEC.md "Native feel"). */
   html, html * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
@@ -31,10 +62,12 @@ const BOOK_CSS = `
   html, html * { cursor: default; }
   html.shelf-turn, html.shelf-turn * { cursor: pointer; }
   a[href], a[href] * { cursor: pointer; }
-  p, li, blockquote, dd { line-height: 1.5; hyphens: auto; -webkit-hyphens: auto; }
+  body, p, li, blockquote, dd { line-height: ${s.lineHeight} !important; }
+  p, li, blockquote, dd { hyphens: auto; -webkit-hyphens: auto; }
 `;
+}
 
-export async function openEpub(container: HTMLElement, file: File, opts: EpubOptions = {}): Promise<EpubReader> {
+export async function openEpub(container: HTMLElement, file: File, opts: EpubOptions): Promise<EpubReader> {
   const view = document.createElement('foliate-view') as View;
   view.style.cssText = 'display:block;width:100%;height:100%';
   container.append(view);
@@ -120,26 +153,34 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
   container.addEventListener('click', onMarginClick);
   container.addEventListener('mousemove', onMarginMove);
 
-  view.addEventListener('relocate', ((e: CustomEvent<{ fraction?: number; cfi?: string }>) => {
-    if (e.detail.cfi) opts.onRelocate?.(e.detail.fraction ?? 0, e.detail.cfi);
+  view.addEventListener('relocate', ((e: CustomEvent<{ fraction?: number; cfi?: string; tocItem?: { href?: string } }>) => {
+    if (e.detail.cfi) opts.onRelocate?.(e.detail.fraction ?? 0, e.detail.cfi, e.detail.tocItem?.href);
   }) as EventListener);
 
   function handleKey(ev: KeyboardEvent) {
     switch (ev.key) {
-      case 'ArrowLeft': case 'PageUp': view.goLeft(); ev.preventDefault(); break;
-      case 'ArrowRight': case 'PageDown': case ' ': view.goRight(); ev.preventDefault(); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': view.goLeft(); ev.preventDefault(); break;
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': view.goRight(); ev.preventDefault(); break;
       default: opts.onKey?.(ev);
     }
   }
   const onWindowKey = (ev: KeyboardEvent) => handleKey(ev);
   window.addEventListener('keydown', onWindowKey);
 
+  function setStyle(s: EpubStyle) {
+    const r = view.renderer;
+    r.setAttribute('flow', s.layout === 'scroll' ? 'scrolled' : 'paginated');
+    r.setAttribute('margin', '48px');
+    r.setAttribute('gap', MARGINS[s.margin].gap);
+    r.setAttribute('max-inline-size', MARGINS[s.margin].maxInline);
+    r.setStyles(bookCss(s));
+    // Behind the page: foliate's own background between columns and margins.
+    view.style.background = PAGE[s.look].bg;
+    container.style.background = PAGE[s.look].bg;
+  }
+
   await view.open(file);
-  view.renderer.setAttribute('flow', 'paginated');
-  view.renderer.setAttribute('margin', '48px');
-  view.renderer.setAttribute('gap', '6%');
-  view.renderer.setAttribute('max-inline-size', '720px');
-  view.renderer.setStyles(BOOK_CSS);
+  setStyle(opts.style);
   try {
     await view.init(opts.startAt ? { lastLocation: opts.startAt } : { showTextStart: true });
   } catch {
@@ -148,7 +189,9 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
   }
 
   return {
-    goTo: async (cfi) => { await view.goTo(cfi); },
+    goTo: async (target) => { await view.goTo(target); },
+    setStyle,
+    toc: () => (view.book as { toc?: TocItem[] }).toc ?? [],
     next: () => view.goRight(),
     prev: () => view.goLeft(),
     destroy() {

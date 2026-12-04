@@ -1,16 +1,19 @@
 <script lang="ts">
   // Reader: checks the book out (device copy, or download and keep one), then
-  // opens EPUBs in foliate-js and PDFs in PDF.js.
+  // opens EPUBs in foliate-js and PDFs in PDF.js, styled by the reading
+  // settings (Aa) and with a table of contents for EPUBs.
   import { onDestroy, onMount } from 'svelte';
   import { source, describeError, authState, formatFromName, type Problem } from '$lib/sources';
   import { bookKey } from '$lib/storage/books';
   import { allProgress, deviceId, getProgress, pdfPage, pdfPosition, ProgressRecorder, type Progress } from '$lib/library/progress';
   import { pullBook, syncSoon } from '$lib/sync/progress';
-  import type { EpubReader } from '$lib/reader/epub';
   import { checkOut, NotOnDeviceError } from '$lib/library/checkout';
-  import { openEpub } from '$lib/reader/epub';
-  import type { PdfMode, PdfReader } from '$lib/reader/pdf';
-  import { kvGet, kvSet } from '$lib/storage/kv';
+  import { openEpub, type EpubReader, type EpubStyle, type TocItem } from '$lib/reader/epub';
+  import type { PdfReader } from '$lib/reader/pdf';
+  import {
+    prefs, setPrefs, systemDark, lookFor, PAGE, BACKDROP, SIZE, LINE, FONT_LABEL,
+    type ReaderPrefs, type Look, type Theme, type FontChoice, type Margin,
+  } from '$lib/reader/prefs';
   import { formatSize } from '$lib/library/listing.svelte';
   import { back } from '$lib/router';
   import Icon from '../components/Icon.svelte';
@@ -21,13 +24,10 @@
   let host: HTMLDivElement;
   let reader: { destroy(): void } | null = null;
   let pdf: PdfReader | null = null;
-  /** Pages or scroll for PDFs; remembered on this device. */
-  let pdfMode = $state<PdfMode>('paged');
-  const PDF_MODE_KEY = 'reader:pdfMode';
+  let epub: EpubReader | null = null;
   const format = $derived(formatFromName(name) ?? 'epub');
   let controller: AbortController | null = null;
   let recorder: ProgressRecorder | null = null;
-  let epub: EpubReader | null = null;
   /** Where the reader is now, to compare with other devices. */
   let here = $state.raw({ position: '', percent: 0 });
   /** Another device's newer position, offered as "Jump there?". */
@@ -44,7 +44,32 @@
   let pages = $state(0);
   let chromeTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /** The open sheet: reading settings or the table of contents. */
+  let sheet = $state<'look' | 'toc' | null>(null);
+  let toc = $state.raw<{ label: string; href: string; depth: number }[]>([]);
+  let tocHref = $state('');
+
   const title = $derived(name.replace(/\.(epub|pdf)$/i, ''));
+  const look: Look = $derived(lookFor($prefs.theme, $systemDark));
+  const epubStyle = (p: ReaderPrefs, l: Look): EpubStyle => ({
+    look: l, font: p.font, size: p.size, lineHeight: p.lineHeight, margin: p.margin, layout: p.epubLayout,
+  });
+
+  // Apply settings live.
+  $effect(() => {
+    const p = $prefs;
+    const l = look;
+    if (epub) epub.setStyle(epubStyle(p, l));
+    if (pdf) pdf.setMode(p.pdfLayout);
+  });
+
+  function flattenToc(items: TocItem[], depth = 0, out: { label: string; href: string; depth: number }[] = []) {
+    for (const t of items) {
+      out.push({ label: t.label?.trim() || 'Untitled', href: t.href, depth });
+      if (t.subitems?.length) flattenToc(t.subitems, depth + 1, out);
+    }
+    return out;
+  }
 
   async function start() {
     problem = null;
@@ -66,13 +91,16 @@
       const saved = await getProgress(key);
       recorder?.close();
       recorder = new ProgressRecorder(key, title, () => syncSoon());
-      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back([]); };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        if (sheet) sheet = null;
+        else back([]);
+      };
       if (format === 'pdf') {
         // PDF.js is big, so it loads only when a PDF is opened.
         const { openPdf } = await import('$lib/reader/pdf');
-        pdfMode = (await kvGet<PdfMode>(PDF_MODE_KEY)) ?? 'paged';
         reader = pdf = await openPdf(host, new Uint8Array(await blob.arrayBuffer()), {
-          mode: pdfMode,
+          mode: $prefs.pdfLayout,
           startPage: pdfPage(saved?.position),
           onCenterTap: () => toggleChrome(),
           onPage: (p, t) => {
@@ -86,15 +114,18 @@
       } else {
         const file = new File([blob], name, { type: 'application/epub+zip' });
         reader = epub = await openEpub(host, file, {
+          style: epubStyle($prefs, look),
           startAt: saved?.position?.startsWith('epubcfi(') ? saved.position : undefined,
           onCenterTap: () => toggleChrome(),
-          onRelocate: (f, cfi) => {
+          onRelocate: (f, cfi, href) => {
             percent = Math.round(f * 100);
             here = { position: cfi, percent: f };
+            if (href) tocHref = href;
             recorder?.at(cfi, f);
           },
           onKey,
         });
+        toc = flattenToc(epub.toc());
       }
       phase = 'reading';
       hideChromeSoon();
@@ -144,26 +175,44 @@
     }
   }
 
-  function switchPdfMode() {
-    pdfMode = pdfMode === 'paged' ? 'scroll' : 'paged';
-    pdf?.setMode(pdfMode);
-    kvSet(PDF_MODE_KEY, pdfMode);
+  async function openChapter(href: string) {
+    sheet = null;
+    chrome = false;
+    await epub?.goTo(href);
+  }
+
+  function openSheet(which: 'look' | 'toc') {
+    clearTimeout(chromeTimer);
+    sheet = sheet === which ? null : which;
+    if (which === 'toc') {
+      // Bring the current chapter into view.
+      requestAnimationFrame(() => document.querySelector('.toc .current')?.scrollIntoView({ block: 'center' }));
+    }
   }
 
   function toggleChrome() {
+    if (sheet) {
+      sheet = null;
+      return;
+    }
     chrome = !chrome;
     clearTimeout(chromeTimer);
   }
 
   function hideChromeSoon() {
     clearTimeout(chromeTimer);
-    chromeTimer = setTimeout(() => (chrome = false), 2500);
+    chromeTimer = setTimeout(() => {
+      if (!sheet) chrome = false;
+    }, 2500);
   }
 
   function cancel() {
     controller?.abort();
     back([]);
   }
+
+  const step = (value: number, by: number, { min, max }: { min: number; max: number }) =>
+    Math.round(Math.max(min, Math.min(max, value + by)) * 10) / 10;
 
   onMount(() => {
     start();
@@ -182,9 +231,28 @@
   });
 
   const pct = $derived(total ? Math.min(100, Math.round((loaded / total) * 100)) : 0);
+  const themes: { id: Theme; label: string }[] = [
+    { id: 'system', label: 'Auto' },
+    { id: 'light', label: 'Light' },
+    { id: 'sepia', label: 'Sepia' },
+    { id: 'dark', label: 'Dark' },
+    { id: 'black', label: 'Black' },
+  ];
+  const fonts: FontChoice[] = ['book', 'literata', 'atkinson', 'serif', 'sans'];
+  const margins: { id: Margin; label: string }[] = [
+    { id: 'narrow', label: 'Narrow' },
+    { id: 'normal', label: 'Normal' },
+    { id: 'wide', label: 'Wide' },
+  ];
 </script>
 
-<div class="reader">
+<div
+  class="reader"
+  style:--page-bg={format === 'pdf' ? BACKDROP[look] : PAGE[look].bg}
+  style:--page-text={PAGE[look].text}
+  style:--pdf-backdrop={BACKDROP[look]}
+  style:--pdf-filter={$prefs.pdfDark && PAGE[look].dark ? 'invert(1) hue-rotate(180deg)' : 'none'}
+>
   <div class="book" bind:this={host}></div>
 
   {#if phase !== 'reading'}
@@ -226,21 +294,118 @@
     <header class="chrome top">
       <button class="icon" onclick={() => back([])} aria-label="Back to library"><Icon name="back" /></button>
       <h1>{title}</h1>
-      {#if format === 'pdf'}
-        <button class="mode" onclick={switchPdfMode} aria-label={pdfMode === 'paged' ? 'Switch to scrolling' : 'Switch to pages'}>
-          {pdfMode === 'paged' ? 'Scroll' : 'Pages'}
-        </button>
+      {#if format === 'epub' && toc.length}
+        <button class="tool" class:on={sheet === 'toc'} onclick={() => openSheet('toc')}>Contents</button>
       {/if}
+      <button class="tool aa" class:on={sheet === 'look'} onclick={() => openSheet('look')} aria-label="Reading settings">Aa</button>
     </header>
-    <footer class="chrome bottom small">
-      {#if format === 'pdf'}
-        <span>Page {page} of {pages}</span>
-        <span class="muted">{pdfMode === 'paged' ? 'Tap the sides or swipe to turn pages' : 'Scroll, or tap the sides to move a screen'}</span>
+    {#if !sheet}
+      <footer class="chrome bottom small">
+        {#if format === 'pdf'}
+          <span>Page {page} of {pages}</span>
+          <span class="muted">{$prefs.pdfLayout === 'paged' ? 'Tap the sides or swipe to turn pages' : 'Scroll, or tap the sides to move a screen'}</span>
+        {:else}
+          <span>{percent}%</span>
+          <span class="muted">Tap the sides or swipe to turn pages</span>
+        {/if}
+      </footer>
+    {/if}
+  {/if}
+
+  {#if phase === 'reading' && sheet}
+    <button class="scrim" aria-label="Close" onclick={() => (sheet = null)}></button>
+    <div class="sheet" role="dialog" aria-label={sheet === 'toc' ? 'Contents' : 'Reading settings'}>
+      {#if sheet === 'toc'}
+        <ul class="toc">
+          {#each toc as item, i (i)}
+            <li>
+              <button class:current={item.href === tocHref} style:padding-left="{1 + item.depth * 1.1}rem" onclick={() => openChapter(item.href)}>
+                {item.label}
+              </button>
+            </li>
+          {/each}
+        </ul>
       {:else}
-        <span>{percent}%</span>
-        <span class="muted">Tap the sides or swipe to turn pages</span>
+        <div class="settings">
+          <div class="field">
+            <span class="label">Theme</span>
+            <div class="swatches">
+              {#each themes as t (t.id)}
+                {@const l = t.id === 'system' ? look : t.id}
+                <button
+                  class="swatch"
+                  class:on={$prefs.theme === t.id}
+                  style:background={PAGE[l].bg}
+                  style:color={PAGE[l].text}
+                  onclick={() => setPrefs({ theme: t.id })}
+                >{t.label}</button>
+              {/each}
+            </div>
+          </div>
+
+          {#if format === 'epub'}
+            <div class="field">
+              <span class="label">Font</span>
+              <div class="choices">
+                {#each fonts as f (f)}
+                  <button class="choice" class:on={$prefs.font === f} onclick={() => setPrefs({ font: f })}>{FONT_LABEL[f]}</button>
+                {/each}
+              </div>
+            </div>
+            <div class="row2">
+              <div class="field">
+                <span class="label">Size</span>
+                <div class="stepper">
+                  <button onclick={() => setPrefs({ size: step($prefs.size, -SIZE.step, SIZE) })} disabled={$prefs.size <= SIZE.min} aria-label="Smaller text">A−</button>
+                  <span>{$prefs.size}%</span>
+                  <button onclick={() => setPrefs({ size: step($prefs.size, SIZE.step, SIZE) })} disabled={$prefs.size >= SIZE.max} aria-label="Larger text">A+</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="label">Line spacing</span>
+                <div class="stepper">
+                  <button onclick={() => setPrefs({ lineHeight: step($prefs.lineHeight, -LINE.step, LINE) })} disabled={$prefs.lineHeight <= LINE.min} aria-label="Tighter lines">−</button>
+                  <span>{$prefs.lineHeight.toFixed(1)}</span>
+                  <button onclick={() => setPrefs({ lineHeight: step($prefs.lineHeight, LINE.step, LINE) })} disabled={$prefs.lineHeight >= LINE.max} aria-label="Looser lines">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <span class="label">Margins</span>
+              <div class="choices">
+                {#each margins as m (m.id)}
+                  <button class="choice" class:on={$prefs.margin === m.id} onclick={() => setPrefs({ margin: m.id })}>{m.label}</button>
+                {/each}
+              </div>
+            </div>
+          {/if}
+
+          <div class="field">
+            <span class="label">Layout</span>
+            <div class="choices">
+              {#each [{ id: 'paged', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }] as const as o (o.id)}
+                {@const current = format === 'pdf' ? $prefs.pdfLayout : $prefs.epubLayout}
+                <button
+                  class="choice"
+                  class:on={current === o.id}
+                  onclick={() => setPrefs(format === 'pdf' ? { pdfLayout: o.id } : { epubLayout: o.id })}
+                >{o.label}</button>
+              {/each}
+            </div>
+          </div>
+
+          {#if format === 'pdf'}
+            <label class="toggle">
+              <input type="checkbox" checked={$prefs.pdfDark} onchange={(e) => setPrefs({ pdfDark: e.currentTarget.checked })} />
+              <span>
+                Dark pages
+                <span class="small muted">In the dark and black themes, show pages light-on-dark. Photos look inverted.</span>
+              </span>
+            </label>
+          {/if}
+        </div>
       {/if}
-    </footer>
+    </div>
   {/if}
 </div>
 
@@ -248,8 +413,8 @@
   .reader {
     position: fixed;
     inset: 0;
-    background: #fffdf8;
-    color: #1f2a30;
+    background: var(--page-bg);
+    color: var(--page-text);
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   }
   .book { position: relative; width: 100%; height: 100%; }
@@ -273,27 +438,29 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    background: rgb(255 253 248 / 0.96);
-    color: #1f2a30;
-    box-shadow: 0 0 12px rgb(0 0 0 / 0.12);
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+    color: var(--text);
+    box-shadow: 0 0 12px rgb(0 0 0 / 0.15);
     z-index: 10;
   }
   .chrome.top { top: 0; padding: calc(var(--safe-top) + 0.25rem) 0.5rem 0.25rem; }
   .chrome.top h1 { font-size: 1rem; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chrome.top button { color: inherit; }
-  .chrome.top .mode {
+  .tool {
     background: transparent;
-    border: 1px solid currentColor;
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
     padding: 0.3rem 0.8rem;
     min-height: 36px;
     font-size: 0.9rem;
   }
+  .tool.on { background: var(--accent); color: var(--accent-text) !important; border-color: var(--accent); }
+  .tool.aa { font-family: Georgia, serif; font-size: 1rem; min-width: 44px; }
   .chrome.bottom {
     bottom: 0;
     justify-content: space-between;
     padding: 0.6rem 1rem calc(var(--safe-bottom) + 0.6rem);
   }
-  .chrome .muted { color: #5d6b73; }
+  .chrome .muted { color: var(--muted); }
   .elsewhere {
     position: absolute;
     left: 50%;
@@ -307,10 +474,78 @@
     width: max-content;
     max-width: calc(100% - 2rem);
     padding: 0.6rem 0.75rem 0.6rem 1rem;
-    background: #fffdf8;
-    color: #1f2a30;
+    background: var(--surface);
+    color: var(--text);
     border-radius: var(--radius);
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   }
   .elsewhere span { flex: 1 1 12rem; }
+
+  .scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 11;
+    background: rgb(0 0 0 / 0.25);
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    min-height: 0;
+  }
+  .sheet {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    z-index: 12;
+    width: min(560px, 100%);
+    max-height: 75%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface);
+    color: var(--text);
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: 0 -4px 20px rgb(0 0 0 / 0.25);
+    padding: 0.5rem 0 calc(var(--safe-bottom) + 0.75rem);
+  }
+  .toc { list-style: none; margin: 0; padding: 0; }
+  .toc button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    color: inherit;
+    border-radius: 0;
+    padding: 0.7rem 1rem;
+    min-height: 44px;
+    font-weight: normal;
+  }
+  .toc button.current { color: var(--accent); font-weight: 600; }
+  .settings { display: flex; flex-direction: column; gap: 1rem; padding: 0.5rem 1rem; }
+  .field { display: flex; flex-direction: column; gap: 0.4rem; }
+  .label { font-size: 0.85rem; color: var(--muted); }
+  .swatches, .choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .swatch {
+    flex: 1 1 0;
+    min-width: 3.6rem;
+    border: 2px solid var(--line);
+    font-weight: 600;
+    padding: 0.5rem 0.3rem;
+  }
+  .swatch.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .choice {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--line);
+    padding: 0.4rem 0.8rem;
+    min-height: 38px;
+    font-weight: normal;
+  }
+  .choice.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .stepper { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem; }
+  .stepper button { background: none; color: var(--text); min-width: 44px; min-height: 38px; padding: 0 0.5rem; }
+  .stepper span { font-variant-numeric: tabular-nums; }
+  .toggle { display: flex; gap: 0.75rem; align-items: flex-start; }
+  .toggle input { width: 1.2rem; height: 1.2rem; margin-top: 0.15rem; accent-color: var(--accent); }
+  .toggle .small { display: block; }
 </style>

@@ -22,7 +22,10 @@ const MAX_CANVAS_PIXELS = 16_000_000;
 const PRELOAD_SCREENS = 1;
 /** A horizontal move this long (px) is a swipe, not a tap. */
 const SWIPE_MIN = 40;
-const BACKDROP = '#e7e3da';
+/** The Reader sets these on the container to theme PDFs: the colour behind
+ * pages, and `invert(1) hue-rotate(180deg)` for "dark pages". */
+const BACKDROP = 'var(--pdf-backdrop, #e7e3da)';
+const PAGE_FILTER = 'filter:var(--pdf-filter, none)';
 
 export type PdfMode = 'paged' | 'scroll';
 
@@ -174,7 +177,7 @@ function pagedView(ctx: Ctx, startPage: number): PdfView {
   const { doc, total, opts } = ctx;
   const stage = makeSurface(ctx, 'display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none');
   const frame = document.createElement('div');
-  frame.style.cssText = 'position:relative;flex:none;background:#fff;box-shadow:0 1px 4px rgb(0 0 0 / 0.2)';
+  frame.style.cssText = `position:relative;flex:none;background:#fff;box-shadow:0 1px 4px rgb(0 0 0 / 0.2);${PAGE_FILTER}`;
   stage.append(frame);
 
   interface Drawn { canvas: HTMLCanvasElement; w: number; h: number }
@@ -387,7 +390,7 @@ function scrollView(ctx: Ctx, startPage: number): PdfView {
   for (let i = 0; i < total; i++) {
     const el = document.createElement('div');
     el.dataset.page = String(i + 1);
-    el.style.cssText = 'position:relative;flex:none;background:#fff;box-shadow:0 1px 3px rgb(0 0 0 / 0.18)';
+    el.style.cssText = `position:relative;flex:none;background:#fff;box-shadow:0 1px 3px rgb(0 0 0 / 0.18);${PAGE_FILTER}`;
     column.append(el);
     slots.push({ el, ratio: ctx.defaultRatio, known: false, canvas: null, task: null, drawnWidth: 0 });
   }
