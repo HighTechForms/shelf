@@ -20,7 +20,9 @@ export interface EpubOptions {
 const BOOK_CSS = `
   @namespace epub "http://www.idpf.org/2007/ops";
   html { color-scheme: light; }
-  body { -webkit-user-select: text; user-select: text; }
+  /* No text selection until v1.0 adds long-press Define; then this becomes
+     user-select: text (SPEC.md "Native feel"). */
+  html, html * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
   /* Arrow over the page, hand over the page-turn zones; links keep theirs. */
   html, html * { cursor: default; }
   html.shelf-turn, html.shelf-turn * { cursor: pointer; }
