@@ -1,0 +1,172 @@
+<script lang="ts">
+  // v0.1 reader: download to memory, open in foliate-js, turn pages.
+  // Nothing is saved yet (no OPFS copy, no position): that's v0.5.
+  import { onDestroy, onMount } from 'svelte';
+  import { source, describeError, authState, type Problem } from '$lib/sources';
+  import { openEpub, type EpubReader } from '$lib/reader/epub';
+  import { formatSize } from '$lib/library/listing.svelte';
+  import { back } from '$lib/router';
+  import Icon from '../components/Icon.svelte';
+  import ProblemView from '../components/ProblemView.svelte';
+
+  let { fileId, name, size }: { fileId: string; name: string; size?: number } = $props();
+
+  let host: HTMLDivElement;
+  let reader: EpubReader | null = null;
+  let controller: AbortController | null = null;
+
+  let phase = $state<'downloading' | 'opening' | 'reading' | 'error' | 'reconnect'>('downloading');
+  let loaded = $state(0);
+  let total = $state<number | undefined>(undefined);
+  let problem = $state<Problem | null>(null);
+  let chrome = $state(true);
+  let percent = $state(0);
+  let chromeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const title = $derived(name.replace(/\.epub$/i, ''));
+
+  async function start() {
+    problem = null;
+    phase = 'downloading';
+    loaded = 0;
+    total = size;
+    controller = new AbortController();
+    try {
+      const blob = await source.download(
+        { id: fileId, name, size },
+        { signal: controller.signal, onProgress: (n, t) => { loaded = n; total = t ?? size; } },
+      );
+      phase = 'opening';
+      const file = new File([blob], name, { type: 'application/epub+zip' });
+      reader = await openEpub(host, file, {
+        onCenterTap: () => toggleChrome(),
+        onRelocate: (f) => (percent = Math.round(f * 100)),
+        onKey: (e) => { if (e.key === 'Escape') back([]); },
+      });
+      phase = 'reading';
+      hideChromeSoon();
+    } catch (e) {
+      const p = describeError(e);
+      if (p === 'reconnect') phase = 'reconnect';
+      else if (p.code !== 'aborted') {
+        problem = p.code === 'unknown' ? { ...p, title: 'Couldn’t open this book' } : p;
+        phase = 'error';
+      }
+    }
+  }
+
+  function toggleChrome() {
+    chrome = !chrome;
+    clearTimeout(chromeTimer);
+  }
+
+  function hideChromeSoon() {
+    clearTimeout(chromeTimer);
+    chromeTimer = setTimeout(() => (chrome = false), 2500);
+  }
+
+  function cancel() {
+    controller?.abort();
+    back([]);
+  }
+
+  onMount(() => {
+    start();
+    // After a Reconnect tap, carry on downloading.
+    return authState.subscribe((s) => {
+      if (s === 'signed-in' && phase === 'reconnect') start();
+    });
+  });
+
+  onDestroy(() => {
+    controller?.abort();
+    clearTimeout(chromeTimer);
+    reader?.destroy();
+  });
+
+  const pct = $derived(total ? Math.min(100, Math.round((loaded / total) * 100)) : 0);
+</script>
+
+<div class="reader">
+  <div class="book" bind:this={host}></div>
+
+  {#if phase !== 'reading'}
+    <div class="overlay">
+      <div class="panel card">
+        <h2>{title}</h2>
+        {#if phase === 'downloading'}
+          <div class="progress"><div style="width: {pct}%"></div></div>
+          <p class="small muted">Downloading… {formatSize(loaded)}{total ? ` of ${formatSize(total)}` : ''}</p>
+          <button class="secondary" onclick={cancel}>Cancel</button>
+        {:else if phase === 'opening'}
+          <p class="small muted">Opening…</p>
+        {:else if phase === 'reconnect'}
+          <p class="small muted">Reconnect to Google Drive to download this book.</p>
+          <button class="secondary" onclick={() => back([])}>Back</button>
+        {:else if phase === 'error' && problem}
+          <ProblemView {problem} />
+          <div class="actions">
+            <button onclick={start}>Try again</button>
+            <button class="secondary" onclick={() => back([])}>Back</button>
+          </div>
+        {/if}
+      </div>
+    </div>
+  {/if}
+
+  {#if phase === 'reading' && chrome}
+    <header class="chrome top">
+      <button class="icon" onclick={() => back([])} aria-label="Back to library"><Icon name="back" /></button>
+      <h1>{title}</h1>
+    </header>
+    <footer class="chrome bottom small">
+      <span>{percent}%</span>
+      <span class="muted">Tap the sides or swipe to turn pages</span>
+    </footer>
+  {/if}
+</div>
+
+<style>
+  .reader {
+    position: fixed;
+    inset: 0;
+    background: #fffdf8;
+    color: #1f2a30;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+  .book { width: 100%; height: 100%; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .panel { width: min(440px, 100%); display: flex; flex-direction: column; gap: 0.75rem; }
+  .panel h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .panel p { margin: 0; }
+  .actions { display: flex; gap: 0.5rem; }
+  .chrome {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgb(255 253 248 / 0.96);
+    color: #1f2a30;
+    box-shadow: 0 0 12px rgb(0 0 0 / 0.12);
+    z-index: 10;
+  }
+  .chrome.top { top: 0; padding: calc(var(--safe-top) + 0.25rem) 0.5rem 0.25rem; }
+  .chrome.top h1 { font-size: 1rem; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chrome.top button { color: inherit; }
+  .chrome.bottom {
+    bottom: 0;
+    justify-content: space-between;
+    padding: 0.6rem 1rem calc(var(--safe-bottom) + 0.6rem);
+  }
+  .chrome .muted { color: #5d6b73; }
+</style>

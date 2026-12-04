@@ -1,0 +1,70 @@
+<script lang="ts">
+  import { account, signOut, getClientId } from '$lib/sources';
+  import { rootFolder, clearRoot } from '$lib/library/root';
+  import { href, go, back } from '$lib/router';
+  import Icon from '../components/Icon.svelte';
+
+  const clientId = getClientId() ?? '';
+  const shortId = clientId ? `${clientId.slice(0, 8)}…${clientId.slice(clientId.indexOf('.apps'))}` : 'not set';
+  let confirming = $state(false);
+
+  async function doSignOut() {
+    await signOut();
+    await clearRoot();
+    go(['setup'], undefined, true);
+  }
+</script>
+
+<div class="screen">
+  <header class="topbar">
+    <button class="icon" onclick={() => back([])} aria-label="Back"><Icon name="back" /></button>
+    <h1>Settings</h1>
+  </header>
+  <div class="scroll">
+    <div class="content stack">
+      <section class="card">
+        <h2>Google Drive</h2>
+        <dl>
+          <dt>Account</dt>
+          <dd>{$account?.name ?? 'Signed out'}{#if $account?.email}<br /><span class="muted small">{$account.email}</span>{/if}</dd>
+          <dt>Books folder</dt>
+          <dd>{$rootFolder?.name ?? 'Not chosen'} · <a href={href(['pick'])}>Change</a></dd>
+          <dt>Client ID</dt>
+          <dd><code>{shortId}</code> · <a href={href(['setup'])}>Change</a></dd>
+        </dl>
+        {#if confirming}
+          <div class="notice warn">
+            <p>Sign out of Google Drive on this device? Shelf forgets the sign-in and your books folder choice. Your client ID stays, so signing in again is quick. Nothing in your Drive changes.</p>
+            <div class="actions">
+              <button onclick={doSignOut}>Sign out</button>
+              <button class="secondary" onclick={() => (confirming = false)}>Cancel</button>
+            </div>
+          </div>
+        {:else}
+          <button class="secondary" onclick={() => (confirming = true)}>Sign out</button>
+        {/if}
+      </section>
+
+      <a class="card link" href={href(['diagnostics'])}>
+        <span>
+          <strong>Diagnostics</strong><br />
+          <span class="small muted">Sign-in log and checks for Gate 1</span>
+        </span>
+        <Icon name="chevron" size={18} />
+      </a>
+
+      <p class="small muted center">Shelf {__APP_VERSION__} · v0.1 preview</p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .stack { display: flex; flex-direction: column; gap: 1rem; }
+  h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+  dl { margin: 0 0 1rem; display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+  .link { display: flex; align-items: center; justify-content: space-between; text-decoration: none; color: var(--text); }
+  .center { text-align: center; }
+</style>
