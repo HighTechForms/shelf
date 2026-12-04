@@ -140,7 +140,7 @@ Shelf is a personal project, built in the phases above. There are no dates and n
 
 - **Found a bug?** [Report it](https://github.com/HighTechForms/shelf/issues/new?template=bug.yml).
 - **Have an idea, or want one from the list above?** [Suggest it](https://github.com/HighTechForms/shelf/issues/new?template=suggestion.yml). Check the [open suggestions](https://github.com/HighTechForms/shelf/issues?q=is%3Aopen+label%3Aenhancement) first and add a 👍 to ones you'd use.
-- **Have a question?** Ask in [Discussions](https://github.com/HighTechForms/shelf/discussions).
+- **Have a question?** Ask in [Discussions](https://github.com/HighTechForms/shelf/discussions/categories/q-a).
 
 Please never post your client ID, sign-in details, or anything from your Drive you'd rather keep private.
 
