@@ -52,7 +52,15 @@ export async function readBook(key: string): Promise<File | null> {
   try {
     const handle = await (await dir()).getFileHandle(fileName(key));
     return await handle.getFile();
-  } catch {
+  } catch (e) {
+    // The file is gone but the record says it's here: drop the record, so the
+    // Library stops showing it as on this device.
+    if ((e as Error)?.name === 'NotFoundError' && get(onDevice).has(key)) {
+      await kvDel(META(key));
+      const keys = get(onDevice);
+      keys.delete(key);
+      await saveIndex(keys);
+    }
     return null;
   }
 }

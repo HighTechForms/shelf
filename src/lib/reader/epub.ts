@@ -58,6 +58,8 @@ function bookCss(s: EpubStyle): string {
   /* No text selection until v1.0 adds long-press Define; then this becomes
      user-select: text (SPEC.md "Native feel"). */
   html, html * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+  /* No blue tap flash on Android: the app sets this, but the book is its own document. */
+  html, html * { -webkit-tap-highlight-color: transparent !important; }
   /* Arrow over the page, hand over the page-turn zones; links keep theirs. */
   html, html * { cursor: default; }
   html.shelf-turn, html.shelf-turn * { cursor: pointer; }
@@ -139,7 +141,11 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
       if (doc.getSelection()?.toString()) return;
       act(zoneAt(toApp(ev)));
     });
-    doc.addEventListener('mousemove', (ev: MouseEvent) => {
+    // Hand cursor over the turn zones, for a real mouse only: on a phone the
+    // tap's own mousemove would set it, and Chrome flashes a tap highlight over
+    // anything with a hand cursor, here the whole page.
+    doc.addEventListener('pointermove', (ev: PointerEvent) => {
+      if (ev.pointerType !== 'mouse') return;
       doc.documentElement.classList.toggle('shelf-turn', zoneAt(toApp(ev)) !== 'menu');
     });
     doc.addEventListener('keydown', (ev: KeyboardEvent) => handleKey(ev));
