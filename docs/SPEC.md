@@ -353,6 +353,17 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 
 **Books from a web page, 4 Dec 2026: not possible.** A browser app can only read another site's pages or files if that site allows it (CORS), and most don't (the B4X booklets page and its zip don't). Working around that needs a proxy server, which Shelf will never have. To update a book that changes upstream, replace the file in Drive (upload with the same name and choose Replace, or Manage versions → Upload new version): the file ID stays the same, so Shelf keeps the position and downloads the new version on next open (see Freshness).
 
+**Word by word, 4 Dec 2026 (considered; not scheduled):** an optional reading mode that shows one word at a time in the middle of the screen at a speed you set (known as RSVP, Rapid Serial Visual Presentation). It works for EPUB, TXT, HTML and PDFs that contain text; scanned PDFs have no text, so the mode is unavailable for them. If built, it would fit v1.0 or later; the owner decides after using the app.
+
+- **Start and stop:** start it from the reader's menu and it begins at the current position. Leaving it returns to the normal reader on the same word, and that position syncs like any other.
+- **Display:** each word is placed so that one letter, about a third of the way in, always sits at the same spot on screen and is shown in the theme's accent colour, so your eyes never move. It uses the reader's theme and font.
+- **Timing:** speed runs from 200 to 700 words per minute, in steps of 25, and is remembered per device. It starts a little slower for the first few seconds. Long words, commas and sentence ends stay on screen longer, and paragraph and chapter breaks pause longer still.
+- **Controls:** tap to pause or resume. When paused, Shelf shows the current sentence with the word highlighted, plus Back one sentence and Back one paragraph. Swipe up or down, or use the arrow keys on desktop, to change speed while reading. The screen stays awake.
+- **What it skips:** footnotes, image captions and code blocks are left out. A table shows a short "Table: tap to view" note instead of being read word by word.
+- **How it works:** EPUB, TXT and HTML text comes from the same pages foliate-js shows, split into words with the browser's built-in `Intl.Segmenter`, which also handles languages without spaces. PDF text comes from PDF.js. Shelf drops repeated page headers and footers and rejoins words hyphenated across lines. In PDFs with several columns, the word order may still be wrong.
+- **Limits:** no new dependency. It works offline on downloaded books.
+- **Look:** keep the design plain and generic, with no styling copied from Spritz or other apps.
+
 Each gate is a go/no-go check: if Gate 1 fails, the setup and sign-in flow is reworked before anything else is built. Phases are sized by scope, not dates; dates can be set once the open questions below are answered.
 
 ## Decisions and open questions
