@@ -4,7 +4,7 @@
 
 Shelf is a free, installable web app that turns a folder in your Google Drive (say, `Books/`) into a library. Browse it, search it, and read EPUB and PDF books. Downloaded books are "checked out" for offline reading, and Return to Shelf frees the space again. Your books stay in your cloud, untouched.
 
-> **Status:** v0.1 preview: setup, Google sign-in, browsing your books folder and opening an EPUB. Not ready for everyday use yet.
+> **Status:** v0.1 preview: setup, Google sign-in, browsing your books folder, and opening EPUBs and PDFs (basic viewer). Not ready for everyday use yet.
 
 ## Features (planned for v1)
 

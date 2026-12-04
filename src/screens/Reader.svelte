@@ -1,9 +1,9 @@
 <script lang="ts">
-  // v0.1 reader: download to memory, open in foliate-js, turn pages.
-  // Nothing is saved yet (no OPFS copy, no position): that's v0.5.
+  // v0.1 reader: download to memory, then open EPUBs in foliate-js and PDFs
+  // in PDF.js. Nothing is saved yet (no OPFS copy, no position): that's v0.5.
   import { onDestroy, onMount } from 'svelte';
-  import { source, describeError, authState, type Problem } from '$lib/sources';
-  import { openEpub, type EpubReader } from '$lib/reader/epub';
+  import { source, describeError, authState, formatFromName, type Problem } from '$lib/sources';
+  import { openEpub } from '$lib/reader/epub';
   import { formatSize } from '$lib/library/listing.svelte';
   import { back } from '$lib/router';
   import Icon from '../components/Icon.svelte';
@@ -12,7 +12,8 @@
   let { fileId, name, size }: { fileId: string; name: string; size?: number } = $props();
 
   let host: HTMLDivElement;
-  let reader: EpubReader | null = null;
+  let reader: { destroy(): void } | null = null;
+  const format = $derived(formatFromName(name) ?? 'epub');
   let controller: AbortController | null = null;
 
   let phase = $state<'downloading' | 'opening' | 'reading' | 'error' | 'reconnect'>('downloading');
@@ -21,9 +22,11 @@
   let problem = $state<Problem | null>(null);
   let chrome = $state(true);
   let percent = $state(0);
+  let page = $state(1);
+  let pages = $state(0);
   let chromeTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const title = $derived(name.replace(/\.epub$/i, ''));
+  const title = $derived(name.replace(/\.(epub|pdf)$/i, ''));
 
   async function start() {
     problem = null;
@@ -37,18 +40,32 @@
         { signal: controller.signal, onProgress: (n, t) => { loaded = n; total = t ?? size; } },
       );
       phase = 'opening';
-      const file = new File([blob], name, { type: 'application/epub+zip' });
-      reader = await openEpub(host, file, {
-        onCenterTap: () => toggleChrome(),
-        onRelocate: (f) => (percent = Math.round(f * 100)),
-        onKey: (e) => { if (e.key === 'Escape') back([]); },
-      });
+      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back([]); };
+      if (format === 'pdf') {
+        // PDF.js is big, so it loads only when a PDF is opened.
+        const { openPdf } = await import('$lib/reader/pdf');
+        reader = await openPdf(host, new Uint8Array(await blob.arrayBuffer()), {
+          onCenterTap: () => toggleChrome(),
+          onPage: (p, t) => { page = p; pages = t; },
+          onKey,
+        });
+      } else {
+        const file = new File([blob], name, { type: 'application/epub+zip' });
+        reader = await openEpub(host, file, {
+          onCenterTap: () => toggleChrome(),
+          onRelocate: (f) => (percent = Math.round(f * 100)),
+          onKey,
+        });
+      }
       phase = 'reading';
       hideChromeSoon();
     } catch (e) {
       const p = describeError(e);
       if (p === 'reconnect') phase = 'reconnect';
-      else if (p.code !== 'aborted') {
+      else if (e instanceof Error && e.name === 'PdfOpenError') {
+        problem = { code: 'unknown', title: 'Couldn’t open this PDF', message: e.message };
+        phase = 'error';
+      } else if (p.code !== 'aborted') {
         problem = p.code === 'unknown' ? { ...p, title: 'Couldn’t open this book' } : p;
         phase = 'error';
       }
@@ -120,8 +137,13 @@
       <h1>{title}</h1>
     </header>
     <footer class="chrome bottom small">
-      <span>{percent}%</span>
-      <span class="muted">Tap the sides or swipe to turn pages</span>
+      {#if format === 'pdf'}
+        <span>Page {page} of {pages}</span>
+        <span class="muted">Scroll, or tap the sides to move a screen</span>
+      {:else}
+        <span>{percent}%</span>
+        <span class="muted">Tap the sides or swipe to turn pages</span>
+      {/if}
     </footer>
   {/if}
 </div>
@@ -134,7 +156,7 @@
     color: #1f2a30;
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   }
-  .book { width: 100%; height: 100%; }
+  .book { position: relative; width: 100%; height: 100%; }
   .overlay {
     position: absolute;
     inset: 0;

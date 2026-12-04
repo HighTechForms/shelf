@@ -19,9 +19,6 @@
   );
   const trail = $derived(trailTo(folder.id, root));
 
-  let notice = $state('');
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-
   $effect(() => {
     listing.load(folder);
   });
@@ -31,12 +28,6 @@
   }
 
   function openBook(e: Entry) {
-    if (e.format !== 'epub') {
-      notice = 'PDFs open in a later version (v0.5). v0.1 opens EPUBs only.';
-      clearTimeout(noticeTimer);
-      noticeTimer = setTimeout(() => (notice = ''), 3500);
-      return;
-    }
     go(['read', e.id], { name: e.name, size: String(e.size ?? '') });
   }
 </script>
@@ -86,7 +77,7 @@
                 <Icon name="chevron" size={18} />
               </a>
             {:else}
-              <button class="row" class:dim={e.format !== 'epub'} onclick={() => openBook(e)}>
+              <button class="row" onclick={() => openBook(e)}>
                 <span class="glyph"><Icon name={e.format === 'pdf' ? 'pdf' : 'book'} /></span>
                 <span class="name">{e.name.replace(/\.(epub|pdf)$/i, '')}</span>
                 <span class="meta">{e.format?.toUpperCase()} · {formatSize(e.size)}</span>
@@ -98,9 +89,6 @@
     {/if}
   </div>
 
-  {#if notice}
-    <div class="toast" role="status">{notice}</div>
-  {/if}
 </div>
 
 <style>
@@ -116,17 +104,4 @@
   .loading { border-radius: 0; height: 3px; }
   .loading > div { width: 40%; animation: slide 1s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-  .dim { opacity: 0.6; }
-  .toast {
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    bottom: calc(var(--safe-bottom) + 1.25rem);
-    background: var(--text);
-    color: var(--bg);
-    padding: 0.7rem 1rem;
-    border-radius: var(--radius);
-    max-width: calc(100% - 2rem);
-    z-index: 40;
-  }
 </style>

@@ -2,7 +2,8 @@ import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 // GitHub Pages serves the app from /<repo-name>/.
 const BASE = '/shelf/';
@@ -48,7 +49,7 @@ function cspPlugin(): Plugin {
 /**
  * foliate-js's view.js lazily imports its own PDF module, which needs a
  * bundled copy of PDF.js that we don't vendor (Shelf renders PDFs with
- * pdfjs-dist from v0.5). Point that import at a stub so the build resolves.
+ * pdfjs-dist directly, in src/lib/reader/pdf.ts). Point that import at a stub so the build resolves.
  */
 function foliatePdfStub(): Plugin {
   const STUB = '\0foliate-pdf-stub';
@@ -66,6 +67,43 @@ function foliatePdfStub(): Plugin {
         return "export const makePDF = () => { throw new Error('PDF is opened with PDF.js, not foliate-js'); };";
       }
       return null;
+    },
+  };
+}
+
+/**
+ * PDF.js fetches extra data at runtime only when a PDF needs it: CMaps for
+ * some CJK text, the 14 standard fonts for PDFs that don't embed them, ICC
+ * profiles and WebAssembly image decoders (JPEG 2000, JBIG2, common in scans).
+ * Serve them from our own origin under pdfjs/ (CSP allows only 'self'), and
+ * keep them out of the precache so the installed app stays small.
+ * quickjs (scripting inside PDFs) is left out: Shelf never runs PDF scripts.
+ */
+const PDFJS_DIR = fileURLToPath(new URL('./node_modules/pdfjs-dist', import.meta.url));
+const PDFJS_ASSET_DIRS = ['cmaps', 'standard_fonts', 'iccs', 'wasm'];
+const skipPdfAsset = (name: string) => name.startsWith('quickjs');
+
+function pdfjsAssets(): Plugin {
+  return {
+    name: 'shelf-pdfjs-assets',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split('?')[0] ?? '';
+        const m = path.startsWith(`${BASE}pdfjs/`) ? path.slice(BASE.length + 6).match(/^([a-z_]+)\/([\w.-]+)$/) : null;
+        const file = m && PDFJS_ASSET_DIRS.includes(m[1]) && !skipPdfAsset(m[2]) ? join(PDFJS_DIR, m[1], m[2]) : null;
+        if (!file || !existsSync(file)) return next();
+        if (file.endsWith('.wasm')) res.setHeader('Content-Type', 'application/wasm');
+        else if (file.endsWith('.js')) res.setHeader('Content-Type', 'text/javascript');
+        res.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      for (const dir of PDFJS_ASSET_DIRS) {
+        for (const name of readdirSync(join(PDFJS_DIR, dir))) {
+          if (skipPdfAsset(name)) continue;
+          this.emitFile({ type: 'asset', fileName: `pdfjs/${dir}/${name}`, source: readFileSync(join(PDFJS_DIR, dir, name)) });
+        }
+      }
     },
   };
 }
@@ -88,6 +126,7 @@ export default defineConfig({
   plugins: [
     cspPlugin(),
     foliatePdfStub(),
+    pdfjsAssets(),
     svelte(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -111,7 +150,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // .mjs is the PDF.js worker; pdfjs/ holds its on-demand data (see above).
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        globIgnores: ['pdfjs/**'],
         navigateFallback: `${BASE}index.html`,
         cleanupOutdatedCaches: true,
       },
