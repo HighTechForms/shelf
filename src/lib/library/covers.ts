@@ -46,6 +46,11 @@ export function ensureCover(book: string): Promise<string | null> {
     const meta = await localBook(book);
     const file = await readBook(book);
     if (!meta || !file) return null;
+    // Text and web pages have no cover; they keep a title card.
+    if (meta.format !== 'epub' && meta.format !== 'pdf') {
+      failed.add(book);
+      return null;
+    }
     try {
       const url = meta.format === 'pdf' ? await pdfCover(file) : await epubCover(file);
       if (!url) {

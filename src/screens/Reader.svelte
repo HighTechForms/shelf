@@ -3,7 +3,7 @@
   // opens EPUBs in foliate-js and PDFs in PDF.js, styled by the reading
   // settings (Aa) and with a table of contents for EPUBs.
   import { onDestroy, onMount } from 'svelte';
-  import { source, describeError, authState, formatFromName, type Problem } from '$lib/sources';
+  import { source, describeError, authState, formatFromName, titleFromName, type Problem } from '$lib/sources';
   import { bookKey } from '$lib/storage/books';
   import { allProgress, deviceId, getProgress, pdfPage, pdfPosition, ProgressRecorder, type Progress } from '$lib/library/progress';
   import { pullBook, syncSoon } from '$lib/sync/progress';
@@ -49,7 +49,7 @@
   let toc = $state.raw<{ label: string; href: string; depth: number }[]>([]);
   let tocHref = $state('');
 
-  const title = $derived(name.replace(/\.(epub|pdf)$/i, ''));
+  const title = $derived(titleFromName(name));
   const look: Look = $derived(lookFor($prefs.theme, $systemDark));
   const epubStyle = (p: ReaderPrefs, l: Look): EpubStyle => ({
     look: l, font: p.font, size: p.size, lineHeight: p.lineHeight, margin: p.margin, layout: p.epubLayout,
@@ -115,7 +115,11 @@
         // Bookmarks, as `page:N` entries in the same Contents list as EPUBs.
         pdf.outline().then((items) => (toc = items.map((i) => ({ label: i.label, href: pdfPosition(i.page), depth: i.depth }))));
       } else {
-        const file = new File([blob], name, { type: 'application/epub+zip' });
+        let file: File | object;
+        if (format === 'txt' || format === 'html') {
+          const { makeTextBook } = await import('$lib/reader/textbook');
+          file = await makeTextBook(blob, name, format);
+        } else file = new File([blob], name, { type: 'application/epub+zip' });
         reader = epub = await openEpub(host, file, {
           style: epubStyle($prefs, look),
           startAt: saved?.position?.startsWith('epubcfi(') ? saved.position : undefined,

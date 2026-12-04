@@ -2,7 +2,7 @@
 declare module '$foliate/view.js' {
   export function makeBook(file: File): Promise<{ getCover?(): Promise<Blob | null>; destroy?(): void }>;
   export class View extends HTMLElement {
-    open(book: Blob | File): Promise<void>;
+    open(book: Blob | File | object): Promise<void>;
     init(opts: { lastLocation?: string; showTextStart?: boolean }): Promise<void>;
     goTo(target: string | number): Promise<void>;
     close(): void;

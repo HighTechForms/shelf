@@ -109,7 +109,8 @@ function isBlank(range: Range): boolean {
   return !range.cloneContents().querySelector('img, svg, image, video, canvas, table, hr, math');
 }
 
-export async function openEpub(container: HTMLElement, file: File, opts: EpubOptions): Promise<EpubReader> {
+/** Opens an EPUB file, or a book already built in memory (TXT and HTML; see textbook.ts). */
+export async function openEpub(container: HTMLElement, file: File | object, opts: EpubOptions): Promise<EpubReader> {
   const view = document.createElement('foliate-view') as View;
   view.style.cssText = 'display:block;width:100%;height:100%';
   container.append(view);
@@ -283,8 +284,10 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
       unguardContainer();
       container.removeEventListener('click', onMarginClick);
       container.removeEventListener('mousemove', onMarginMove);
+      const book = view.book as { destroy?: () => void } | undefined;
       view.close();
       view.remove();
+      book?.destroy?.();
     },
   };
 }
