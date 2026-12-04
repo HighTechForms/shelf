@@ -61,5 +61,5 @@
 {/if}
 
 <ReconnectChip />
-<!-- Not over a book: updating reloads the app, and v0.1 can't keep your place. -->
+<!-- Not over a book: updating reloads the app, which would interrupt reading. -->
 {#if screen !== 'read'}<UpdateChip />{/if}

@@ -160,7 +160,7 @@
 
       <section class="card">
         <h2>App</h2>
-        <p class="version">Shelf {__APP_VERSION__} · v0.1 preview</p>
+        <p class="version">Shelf {__APP_VERSION__}</p>
         {#if $updateReady}
           <p class="small">A new version is ready. Updating reloads Shelf.</p>
           <button onclick={update} disabled={updating}>{updating ? 'Updating…' : 'Update now'}</button>

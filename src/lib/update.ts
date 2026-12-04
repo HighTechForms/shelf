@@ -1,6 +1,6 @@
 // App updates. A new version downloads in the background, then waits: Shelf
 // shows an Update button instead of reloading by itself, because a reload
-// mid-book would lose your place (positions aren't saved until v0.5).
+// mid-book would interrupt reading (the button is hidden in the reader).
 // Without this, a waiting version only took over once every Shelf window and
 // tab was closed, which on desktop could be never.
 import { writable, get } from 'svelte/store';
