@@ -159,6 +159,11 @@ async function renew(why: string, interactive: boolean): Promise<string> {
   }
 }
 
+/** True when Drive can be called now without renewing the token. */
+export function hasFreshToken(): boolean {
+  return isTokenValid(token, Date.now());
+}
+
 /** A valid access token, renewing it if needed (see the note at the top). */
 export async function getToken(why = 'token needed'): Promise<string> {
   if (isTokenValid(token, Date.now())) return token.accessToken;

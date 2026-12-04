@@ -1,6 +1,7 @@
 <script lang="ts">
   import { account, signOut, getClientId } from '$lib/sources';
   import { rootFolder, clearRoot } from '$lib/library/root';
+  import { forgetLibrary } from '$lib/library/forget';
   import { href, go, back } from '$lib/router';
   import Icon from '../components/Icon.svelte';
   import { updateReady, checkForUpdate, installUpdate, type CheckResult } from '$lib/update';
@@ -45,6 +46,7 @@
   async function doSignOut() {
     await signOut();
     await clearRoot();
+    await forgetLibrary();
     go(['setup'], undefined, true);
   }
 </script>

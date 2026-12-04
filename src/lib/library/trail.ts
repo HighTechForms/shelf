@@ -1,16 +1,17 @@
 // Remembers each visited folder's name and parent, so the Library can show a
-// back trail (Books › History › Tuchman) without extra Drive calls.
+// back trail (Books › History › Tuchman) without extra Drive calls. Kept in
+// localStorage so the trail survives restarts and works offline.
 import type { Entry, FolderRef } from '$lib/sources';
 
 interface Node { name: string; parent: string | null }
 
 const STORE = 'shelf:trail';
 const nodes = new Map<string, Node>(
-  Object.entries(JSON.parse(sessionStorage.getItem(STORE) ?? '{}') as Record<string, Node>),
+  Object.entries(JSON.parse(localStorage.getItem(STORE) ?? sessionStorage.getItem(STORE) ?? '{}') as Record<string, Node>),
 );
 
 function save(): void {
-  sessionStorage.setItem(STORE, JSON.stringify(Object.fromEntries(nodes)));
+  localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(nodes)));
 }
 
 export function recordFolder(folder: FolderRef, parent: string | null): void {

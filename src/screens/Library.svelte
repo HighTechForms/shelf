@@ -23,6 +23,16 @@
     listing.load(folder);
   });
 
+  function savedWhen(at: number): string {
+    const mins = Math.round((Date.now() - at) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins} min ago`;
+    const d = new Date(at);
+    return d.toDateString() === new Date().toDateString()
+      ? `at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+      : `on ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+  }
+
   function folderHref(id: string) {
     return id === root.id ? href([]) : href(['shelf', id]);
   }
@@ -38,7 +48,7 @@
       <a class="button icon" href={folderHref(trail[trail.length - 2]?.id ?? root.id)} aria-label="Up one folder"><Icon name="back" /></a>
     {/if}
     <h1>{folder.name}</h1>
-    <button class="icon" onclick={() => listing.load(folder)} aria-label="Refresh" disabled={listing.loading}><Icon name="refresh" /></button>
+    <button class="icon" onclick={() => listing.refresh()} aria-label="Refresh" disabled={listing.loading}><Icon name="refresh" /></button>
     <a class="button icon" href={href(['settings'])} aria-label="Settings"><Icon name="gear" /></a>
   </header>
 
@@ -60,13 +70,18 @@
   {/if}
 
   <div class="scroll">
-    {#if listing.problem}
+    {#if listing.problem && !listing.entries.length}
       <div class="content"><ProblemView problem={listing.problem} /></div>
-    {:else if listing.waitingForReconnect}
+    {:else if listing.waitingForReconnect && !listing.entries.length}
       <div class="content muted">Reconnect to Google Drive to see this folder.</div>
     {:else if !listing.loading && !listing.entries.length}
       <div class="content muted">No folders, EPUBs or PDFs in here.</div>
     {:else}
+      {#if listing.offline}
+        <p class="note small muted">Offline · showing this folder as it was {savedWhen(listing.savedAt)}</p>
+      {:else if listing.problem}
+        <p class="note small muted">Couldn’t refresh: {listing.problem.title}. Showing the saved list.</p>
+      {/if}
       <ul class="rows">
         {#each listing.entries as e (e.id)}
           <li>
@@ -101,6 +116,7 @@
   }
   .crumbs a { text-decoration: none; }
   .here { font-weight: 600; }
+  .note { max-width: var(--col); margin: 0.6rem auto 0; padding: 0 1rem; }
   .loading { border-radius: 0; height: 3px; }
   .loading > div { width: 40%; animation: slide 1s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }

@@ -8,7 +8,7 @@ import { DriveError, problemFromDriveError, OFFLINE, type Problem } from './gdri
 
 export type { Problem };
 export * from './types';
-export { authState, account, tokenExpiresAt, reconnect, signOut, getClientId } from './gdrive/auth';
+export { authState, account, tokenExpiresAt, reconnect, signOut, getClientId, hasFreshToken } from './gdrive/auth';
 export { loadGis as preloadSignIn } from './gdrive/gis';
 export { default as SourceSetup } from './gdrive/SetupWizard.svelte';
 
