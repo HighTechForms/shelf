@@ -60,7 +60,7 @@ GitHub Pages ──(install and updates)──▶ Shelf PWA on the device
 | v0.6 or later (not scheduled) | PDF Text view: convert a PDF to an EPUB on the device, with a quality report, and share it through the app folder. The owner decides after a week of use | — |
 | Import (considered, unlikely; not scheduled) | Drag-and-drop, file picker and Android share to Shelf: the book stays on the device, with a link to open `Books/` in Drive so the user adds it there. Shelf never uploads. Owner may reconsider after using the app | — |
 | Word by word (considered; not scheduled) | One word at a time at a set speed, with a fixed focus letter, variable timing, tap to pause with the sentence shown, and the same position as the normal reader. The owner decides after using the app | — |
-| v1.1 and later | OneDrive, Quick mode, Dropbox and WebDAV, highlights, comics | — |
+| v1.1 and later | Multi-source groundwork, then OneDrive (with Google Drive, the primary targets); Quick mode, highlights, comics. Dropbox and WebDAV/OPDS kept as ideas, not scheduled (see SPEC.md "Sources in v1.1") | — |
 
 ## Working style
 

@@ -92,7 +92,7 @@ The source adapters are the only part that touches the network after install; ev
 
 ## Sources
 
-Every cloud provider sits behind one small adapter, so adding Dropbox or WebDAV later means writing one file, not touching the reader.
+Every cloud provider sits behind one small adapter, so adding OneDrive (or, one day, Dropbox or WebDAV) means writing one adapter, not touching the reader. The first extra provider also needs the multi-source groundwork described under "Sources in v1.1".
 
 ```typescript
 interface SourceAdapter {
@@ -123,11 +123,37 @@ Only files with a supported extension are shown; everything else in the folder i
 | Provider | Sign-in (browser only) | Permissions requested | Listing and download | Notes |
 | --- | --- | --- | --- | --- |
 | Google Drive (v1) | Google Identity Services token flow; 1-hour tokens, renewed silently while signed in to Google | Read-only Drive (to browse `Books/`); app-data folder (for sync) | Drive API v3: list children of a folder ID; download with `alt=media`, byte ranges supported | Read-only Drive is restricted; own-project mode avoids the cap, Quick mode uses per-file access (see Google access modes) |
-| OneDrive (v1.1) | Microsoft MSAL.js, auth code with PKCE; refresh tokens kept in the browser | Read files; read/write the app folder | Microsoft Graph: `/children` of an item; `/content` returns a download URL that supports byte ranges | Works for personal and work accounts if the tenant allows it |
-| Dropbox (later) | OAuth with PKCE | Read file content; app folder | Dropbox API `list_folder`, `download` | Same adapter shape |
-| WebDAV / Calibre-Web (later) | Username and password or OPDS | n/a | PROPFIND / OPDS feed | For self-hosters |
+| OneDrive (v1.1) | Auth code with PKCE (MSAL.js or a small hand-written flow, to decide); refresh tokens kept in the browser, about 24 hours for browser-only apps | Read files; read/write the app folder | Microsoft Graph: `/children` of an item; `/content` returns a download URL that supports byte ranges | Works for personal and work accounts if the tenant allows it |
+| Dropbox (idea, not scheduled) | OAuth with PKCE; long-lived refresh tokens | Read file content; app folder *or* full Dropbox, not both (see below) | Dropbox API `list_folder`, `download`, byte ranges supported | Same adapter shape; needs the app-folder decision first |
+| WebDAV / Calibre-Web (idea, not scheduled) | Username and password or OPDS | n/a | PROPFIND / OPDS feed | For self-hosters; only servers that send CORS headers over HTTPS |
 
 Sign-in tokens are stored per source in the browser (IndexedDB) and never leave the device. Signing out of a source deletes its tokens, its cached listings and any of its books on the device.
+
+### Sources in v1.1 (notes, 4 Dec 2026)
+
+**Primary targets:** Google Drive and OneDrive. Every other provider below is kept as an idea, not scheduled; the owner may pick one up if a need appears.
+
+**Groundwork before a second source.** The adapter interface is provider-neutral, but v0.1–v0.5 assume a single Google source. Before OneDrive:
+
+- A list of sources instead of one fixed `source`, each with its own id, account, sign-in and Reconnect state. The rest of the app asks the list for a source by id.
+- Book and listing keys use the source id, not the provider kind (today they use `gdrive:`), so two accounts of the same provider never collide. Existing keys are migrated once.
+- Auth state, the setup wizard and error mapping move behind the adapter (each provider brings its own wizard and its own error explanations).
+- Settings → Sources lists every source with Add, Reconnect and Sign out; Home shows one card per source (see User flows). The Google-only section in Settings goes.
+- Sync uses one *sync home* (the first source added; see Sync). Other sources' progress and covers sync through it.
+
+**OneDrive.**
+
+- Setup: each person registers a free app in the Azure portal (single-page application, Shelf's GitHub Pages address as redirect URI) and pastes its client ID, like Google own-project mode. A setup wizard with links and specific error messages, as for Google.
+- Permissions: read files (`Files.Read`) and the app folder (`Files.ReadWrite.AppFolder`), plus sign-in basics (`offline_access`, `User.Read`). Nothing else.
+- App folder: `/me/drive/special/approot`, hidden from the normal file view.
+- Sign-in lifetime: Microsoft gives browser-only apps refresh tokens of about 24 hours. Silent renewal may not survive that (browsers increasingly block the hidden-frame renewal), so expect a Reconnect tap roughly once a day on each device. Measure this in real use before deciding it is acceptable.
+- Open decision: MSAL.js (Microsoft's official library, sizeable dependency) or a small hand-written PKCE flow (no dependency, more code to own).
+
+**Dropbox (idea).** Works fully in the browser with long-lived tokens and a free developer app. The catch: a Dropbox app gets *either* its own app folder (`Apps/Shelf/`) *or* the whole Dropbox, never both. Options, if it is ever built: (a) the library lives inside `Apps/Shelf/`; (b) full access, with sync data written to a visible folder outside the library (never inside it, see the read-only rule); (c) Dropbox can never be the sync home and always syncs through Drive or OneDrive.
+
+**WebDAV and OPDS (idea).** Nextcloud, ownCloud, Synology, Koofr, Calibre-Web, Kavita. A browser app can only reach servers that allow it (CORS headers), and most don't by default; with no proxy, the user must configure their server. Plain `http://` servers at home are blocked from the HTTPS app. Needs a password stored on the device. Only for people who run and can configure their own server.
+
+**Not possible or not worth it (as of Dec 2026).** iCloud Drive and Proton Drive: no public web API. Amazon Drive: shut down. Box: likely needs a server-side client secret for sign-in; check before considering. pCloud: may be possible but niche. MEGA: possible but needs a large encryption library.
 
 ## Google access modes
 
@@ -363,6 +389,8 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 - **How it works:** EPUB, TXT and HTML text comes from the same pages foliate-js shows, split into words with the browser's built-in `Intl.Segmenter`, which also handles languages without spaces. PDF text comes from PDF.js. Shelf drops repeated page headers and footers and rejoins words hyphenated across lines. In PDFs with several columns, the word order may still be wrong.
 - **Limits:** no new dependency. It works offline on downloaded books.
 - **Look:** keep the design plain and generic, with no styling copied from Spritz or other apps.
+
+**Sources for v1.1, 4 Dec 2026:** Google Drive and OneDrive are the primary targets; OneDrive comes after the groundwork for more than one source. Dropbox, WebDAV and OPDS stay as ideas, not scheduled; iCloud Drive, Proton Drive and Amazon Drive are not possible. Details, open decisions (MSAL.js or a hand-written flow; whether a daily OneDrive Reconnect is acceptable; Dropbox app-folder option) and the reasons are under Sources → "Sources in v1.1".
 
 Each gate is a go/no-go check: if Gate 1 fails, the setup and sign-in flow is reworked before anything else is built. Phases are sized by scope, not dates; dates can be set once the open questions below are answered.
 

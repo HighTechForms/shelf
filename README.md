@@ -122,7 +122,7 @@ To use Shelf on another device, open the same address there, paste the same clie
 | **v0.5 Read for real** | Covers, themes and fonts, offline reading, position sync, TXT and HTML | **Current**: two weeks of daily use before moving on |
 | v0.6 or later (not scheduled) | PDF Text view: convert a PDF into a reflowable book on the device, with a report on what won't convert well | To decide after real use |
 | v1.0 Feels native | Gestures, text selection with Define (dictionary lookup), Return to Shelf, faster PDFs, Library search, grouping and filters with book details from Open Library and Google Books, Fix match, install prompts | Planned |
-| v1.1 and later | OneDrive, a quicker setup mode, Dropbox and WebDAV, highlights, comics | Ideas |
+| v1.1 and later | OneDrive (with Google Drive, the main targets), a quicker setup mode, highlights, comics; Dropbox and WebDAV kept as ideas | Ideas |
 
 The full design is in [`docs/SPEC.md`](docs/SPEC.md).
 
