@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in Shelf doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. **Please don't paste your client ID, sign-in details, or private book titles or folder names.** Describe them instead (for example "a 40 MB PDF in a subfolder").
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Library
+        2. Tap a book
+        3. ...
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Android phone or tablet (Chrome)
+        - Windows (Chrome)
+        - Windows (Edge)
+        - Mac (Chrome)
+        - Mac (Edge)
+        - Linux (Chrome)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Book format, if it's about a book
+      options:
+        - Not about a book
+        - EPUB
+        - PDF
+        - Plain text (.txt)
+        - HTML
+  - type: input
+    id: version
+    attributes:
+      label: Shelf version
+      description: Shown in Settings → App (the line starting "Shelf", such as "Shelf 0.1.0").
+  - type: checkboxes
+    id: installed
+    attributes:
+      label: Installed?
+      options:
+        - label: I'm using Shelf as an installed app (not in a browser tab)

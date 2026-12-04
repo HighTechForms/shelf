@@ -1,0 +1,29 @@
+name: Suggestion
+description: An idea for Shelf, or a vote for one on the roadmap.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Please check the [open suggestions](https://github.com/HighTechForms/shelf/issues?q=is%3Aopen+label%3Aenhancement) first; if yours is there, a 👍 on it helps more than a new post.
+
+        Shelf is a personal project with a few fixed rules: no server, no cost to run, it never changes your books, and no tracking. Ideas that would break one of these can't be built, but they are still read.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How would you use it?
+      description: What you're trying to do helps more than the exact design.
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where do you read with Shelf?
+      multiple: true
+      options:
+        - Android phone or tablet
+        - Desktop (Windows, Mac or Linux)

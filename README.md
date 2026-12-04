@@ -16,6 +16,7 @@ Shelf is a free, installable web app that turns a folder in your Google Drive (s
 - [Using Shelf](#using-shelf)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap)
+- [Questions and suggestions](#questions-and-suggestions)
 - [Development](#development)
 - [How it works](#how-it-works)
 - [Credits](#credits)
@@ -124,7 +125,24 @@ To use Shelf on another device, open the same address there, paste the same clie
 | v1.0 Feels native | Gestures, text selection with Define (dictionary lookup), Return to Shelf, faster PDFs, Library search, grouping and filters with book details from Open Library and Google Books, Fix match, install prompts | Planned |
 | v1.1 and later | OneDrive (with Google Drive, the main targets), a quicker setup mode, highlights, comics; Dropbox and WebDAV kept as ideas | Ideas |
 
+Phases have no dates. Each one ends with a period of real daily use before the next begins.
+
+**Ideas being considered** (not scheduled; to decide after using the app):
+
+- **Word by word:** a reading mode that shows one word at a time in the middle of the screen, at a speed you set.
+- **Import:** drag a book onto Shelf, or share it to Shelf on Android, to read it on that device straight away, then add it to your Drive folder to keep it in your library. Shelf never uploads.
+
 The full design is in [`docs/SPEC.md`](docs/SPEC.md).
+
+## Questions and suggestions
+
+Shelf is a personal project, built in the phases above. There are no dates and no promises, but every suggestion is read, and ideas people would actually use help decide what comes next.
+
+- **Found a bug?** [Report it](https://github.com/HighTechForms/shelf/issues/new?template=bug.yml).
+- **Have an idea, or want one from the list above?** [Suggest it](https://github.com/HighTechForms/shelf/issues/new?template=suggestion.yml). Check the [open suggestions](https://github.com/HighTechForms/shelf/issues?q=is%3Aopen+label%3Aenhancement) first and add a 👍 to ones you'd use.
+- **Have a question?** Ask in [Discussions](https://github.com/HighTechForms/shelf/discussions).
+
+Please never post your client ID, sign-in details, or anything from your Drive you'd rather keep private.
 
 ## Development
 
