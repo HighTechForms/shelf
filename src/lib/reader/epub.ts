@@ -52,8 +52,46 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
     else opts.onCenterTap?.();
   }
 
+  /** foliate "snaps" to the nearest page on every touchend, even after a tap
+   * that never moved. That snap races our tap's page turn and undoes it (and
+   * on one-page chapters can jump to a neighbouring chapter instead). So
+   * until a touch has really moved, keep its touchmove/touchend away from
+   * foliate: taps go through our click handler, swipes still reach foliate.
+   * Listeners are on the capture phase of an ancestor, so they run first. */
+  function guardTaps(target: EventTarget) {
+    const SLOP = 10; // px a finger may wander and still count as a tap
+    let x = 0, y = 0, dragging = false;
+    const onStart = (ev: Event) => {
+      const t = (ev as TouchEvent).touches[0];
+      x = t?.screenX ?? 0;
+      y = t?.screenY ?? 0;
+      dragging = (ev as TouchEvent).touches.length > 1;
+    };
+    const onMove = (ev: Event) => {
+      const e = ev as TouchEvent;
+      const t = e.touches[0];
+      if (!dragging && (e.touches.length > 1 || !t || Math.hypot(t.screenX - x, t.screenY - y) > SLOP)) dragging = true;
+      if (!dragging) ev.stopPropagation();
+    };
+    const onEnd = (ev: Event) => {
+      if (!dragging) ev.stopPropagation();
+    };
+    target.addEventListener('touchstart', onStart, true);
+    target.addEventListener('touchmove', onMove, true);
+    target.addEventListener('touchend', onEnd, true);
+    return () => {
+      target.removeEventListener('touchstart', onStart, true);
+      target.removeEventListener('touchmove', onMove, true);
+      target.removeEventListener('touchend', onEnd, true);
+    };
+  }
+  // Touches in the page margins (outside the book's iframe).
+  const unguardContainer = guardTaps(container);
+
   view.addEventListener('load', ((e: CustomEvent<{ doc: Document }>) => {
     const doc = e.detail.doc;
+    // Touches on the page itself; the iframe's window sees them before its document.
+    if (doc.defaultView) guardTaps(doc.defaultView);
     // The iframe is wider than the screen in paginated mode, so convert
     // positions inside it to app coordinates.
     const toApp = (ev: MouseEvent) =>
@@ -105,6 +143,7 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
     prev: () => view.goLeft(),
     destroy() {
       window.removeEventListener('keydown', onWindowKey);
+      unguardContainer();
       container.removeEventListener('click', onMarginClick);
       container.removeEventListener('mousemove', onMarginMove);
       view.close();
