@@ -7,6 +7,17 @@
   const clientId = getClientId() ?? '';
   const shortId = clientId ? `${clientId.slice(0, 8)}…${clientId.slice(clientId.indexOf('.apps'))}` : 'not set';
   let confirming = $state(false);
+  let copied = $state('');
+
+  async function copyClientId() {
+    try {
+      await navigator.clipboard.writeText(clientId);
+      copied = 'Copied';
+    } catch {
+      copied = 'Couldn’t copy';
+    }
+    setTimeout(() => (copied = ''), 2000);
+  }
 
   async function doSignOut() {
     await signOut();
@@ -30,7 +41,11 @@
           <dt>Books folder</dt>
           <dd>{$rootFolder?.name ?? 'Not chosen'} · <a href={href(['pick'])}>Change</a></dd>
           <dt>Client ID</dt>
-          <dd><code>{shortId}</code> · <a href={href(['setup'])}>Change</a></dd>
+          <dd>
+            <code>{shortId}</code> ·
+            {#if clientId}<button class="inline" onclick={copyClientId}>{copied || 'Copy'}</button> ·{/if}
+            <a href={href(['setup'])}>Change</a>
+          </dd>
         </dl>
         {#if confirming}
           <div class="notice warn">
@@ -67,4 +82,5 @@
   .actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
   .link { display: flex; align-items: center; justify-content: space-between; text-decoration: none; color: var(--text); }
   .center { text-align: center; }
+  .inline { background: none; color: var(--accent); padding: 0; min-height: 0; font: inherit; text-decoration: underline; }
 </style>
