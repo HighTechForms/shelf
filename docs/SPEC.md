@@ -24,7 +24,7 @@ v1 is a reader for one person across their own devices, with Google Drive first 
 
 - Connect one or more sources (Google Drive, then OneDrive), each pointed at a root folder such as `Books/`.
 - Browse the source's folder tree as shelves, with covers, title and progress, in one Library screen with fuzzy search, filters and grouping by folder, author, topic, fiction or nonfiction and subject.
-- Open EPUB and PDF in the reader, with text selection and dictionary lookup.
+- Open EPUB, PDF, plain text and single-file HTML in the reader, with text selection and dictionary lookup.
 - Download on open; read fully offline once downloaded.
 - Downloaded books are "Checked out" and stay on the device until you tap Return to Shelf.
 - Sync reading position across devices, stored in your own cloud account.
@@ -345,7 +345,9 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 
 **v0.5 decisions, 4 Dec 2026:** bundle two reading fonts (Literata, Atkinson Hyperlegible); a temporary "Remove all downloaded books" in Settings until Return to Shelf arrives in v1.0; a "Continue reading" row at the top of the Library until the Home screen exists; table of contents for EPUBs; optional "dark pages" (inverted) for PDFs, off by default; covers for books not yet downloaded use Drive's thumbnails if that fits the no-server and CSP rules, otherwise title cards until v1.0. (Outcome: title cards. Google documents Drive thumbnail links as short-lived and not meant for web pages, and using them would loosen the CSP.)
 
-**More v0.5 decisions, 4 Dec 2026:** a List/Covers switch in the Library, remembered per device; a Contents sheet for PDFs, listing the PDF's own bookmarks when it has them, plus Go to start and Go to page for every PDF; EPUB pages with nothing on them are turned past automatically, with a "Show blank pages" switch in Settings (off by default). PDF pinch-zoom stays out for now (fit to page is kept). Deferred idea, not scheduled: a Text view for PDFs that extracts the text and shows it like an EPUB.
+**More v0.5 decisions, 4 Dec 2026:** a List/Covers switch in the Library, remembered per device; a Contents sheet for PDFs, listing the PDF's own bookmarks when it has them, plus Go to start and Go to page for every PDF; EPUB pages with nothing on them are turned past automatically, with a "Show blank pages" switch in Settings (off by default). PDF pinch-zoom stays out for now (fit to page is kept). PDF Text view, planned for v0.6 or later (the owner decides after a week of use): on first open a device extracts the PDF's text, rebuilds paragraphs, headings and contents, and writes an EPUB; it checks while converting (scanned pages, unreadable text, columns, pictures, tables) and reports what won't come out well; the EPUB is stored in the app folder so other devices download it instead of converting again, and Shelf keeps only the EPUB on the device.
+
+**TXT and HTML, 4 Dec 2026:** plain text and single-file HTML open like EPUBs (themes, fonts, paging, contents, position sync, offline). Text files: encoding detected (UTF-8, UTF-16 or Windows-1252); blank lines separate paragraphs; lines such as "Chapter 7" start sections and make the contents list. HTML: scripts, styles, forms and embedded frames are removed so reading themes apply; pictures stored as separate files, or on the web, are not shown. Covers are title cards.
 
 Each gate is a go/no-go check: if Gate 1 fails, the setup and sign-in flow is reworked before anything else is built. Phases are sized by scope, not dates; dates can be set once the open questions below are answered.
 
@@ -357,7 +359,7 @@ Your review on 3 Dec 2026 settled the first round; three smaller questions remai
 | --- | --- |
 | Name | Shelf |
 | Target devices | Android and desktop (Windows, Mac, Linux). iPhone and iPad are not supported; Apple's limits on web apps are not worked around |
-| Formats in v1 | EPUB and PDF |
+| Formats in v1 | EPUB, PDF, plain text (`.txt`) and single-file HTML (`.htm`, `.html`, `.xhtml`) |
 | Library organization | Folders as you keep them (`Books/Topics/Author`), in one Library screen with fuzzy search over book details, filters, and grouping by folder, author, topic, fiction or nonfiction, and subject, using free book-data services (see Library and metadata) |
 | Book-data sources | Open Library (no key) and Google Books (optional API key from your own project) |
 | Fixing wrong matches | Fix match is in v1 |

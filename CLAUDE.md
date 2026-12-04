@@ -17,7 +17,7 @@ Shelf is a free, installable web app (PWA) that reads ebooks straight from the u
 4. **Google permissions (own-project mode):** `drive.readonly` (browse the library) and `drive.appdata` (sync). Quick mode, later: `drive.file` and `drive.appdata`. Request nothing else.
 5. **OAuth client IDs are supplied by each user at runtime** through the setup wizard and stored on the device. Never commit a client ID or API key.
 6. **Targets:** Android (Chrome) and desktop (Chrome and Edge on Windows, Mac and Linux). iPhone and iPad are not supported; don't add Safari- or iOS-specific workarounds.
-7. **v1 formats:** EPUB and PDF only.
+7. **v1 formats:** EPUB, PDF, plain text (`.txt`) and single-file HTML (`.htm`, `.html`, `.xhtml`). TXT and HTML were added on 4 Dec 2026 and are shown with foliate-js like EPUBs.
 8. **Build only the current roadmap phase.** Don't build ahead.
 9. **Ask before adding a dependency.** Prefer small, well-maintained, permissively licensed libraries.
 10. **No analytics, tracking or third-party scripts.**
@@ -38,7 +38,7 @@ Shelf is a free, installable web app (PWA) that reads ebooks straight from the u
 ```
 GitHub Pages ──(install and updates)──▶ Shelf PWA on the device
   App screens      Home · Library · Book details · Reader · Checked Out · Settings
-  Reading engine   foliate-js (EPUB) · PDF.js (PDF)
+  Reading engine   foliate-js (EPUB, TXT, HTML) · PDF.js (PDF)
   Library service  folder listings, metadata index, covers, progress, return rules
   On-device storage                 Source adapters ──▶ Google Drive: Books/ (read-only)
     OPFS: checked-out book files      Google Drive        Google Drive: hidden app folder
@@ -55,8 +55,9 @@ GitHub Pages ──(install and updates)──▶ Shelf PWA on the device
 | Phase | Scope | Gate to pass before the next phase |
 | --- | --- | --- |
 | v0.1 Prove the risk (done) | Setup wizard (paste your own client ID), Google sign-in, list `Books/` folders, open one EPUB, basic PDF viewing (whole-file download, paged fit-page or vertical scroll, no zoom; added 4 Dec 2026 so the Gate 1 week is real use), installable app shell | Gate 1: sign-in and setup hold up for a week of real use on Android and desktop. **Passed early on the owner's approval, 4 Dec 2026**, from logs on both devices; a day-8 sign-in check (Google's 7-day limits for apps in Testing) is still to do |
-| **v0.5 Read for real** (current) | Library with covers, reader with themes and fonts, download on open, offline reading, progress sync | Gate 2: two weeks of daily use |
+| **v0.5 Read for real** (current) | Library with covers, reader with themes and fonts, download on open, offline reading, progress sync, TXT and HTML books | Gate 2: two weeks of daily use |
 | v1.0 Feels native | Gestures, text selection with Define, Return to Shelf and return rules, fast PDFs (byte ranges), Library search, grouping and filters with Open Library and Google Books metadata, Fix match, install prompts | Gate 3: stable on all target devices |
+| v0.6 or later (not scheduled) | PDF Text view: convert a PDF to an EPUB on the device, with a quality report, and share it through the app folder. The owner decides after a week of use | — |
 | v1.1 and later | OneDrive, Quick mode, Dropbox and WebDAV, highlights, comics | — |
 
 ## Working style
