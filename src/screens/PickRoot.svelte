@@ -94,7 +94,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.15rem;
-    padding: 0.4rem 0.75rem;
+    padding: 0.4rem max(0.75rem, calc((100% - var(--col)) / 2));
     border-bottom: 1px solid var(--line);
   }
   .crumb {
@@ -110,7 +110,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.75rem 1rem calc(var(--safe-bottom) + 0.75rem);
+    padding: 0.75rem max(1rem, calc((100% - var(--col)) / 2)) calc(var(--safe-bottom) + 0.75rem);
     border-top: 1px solid var(--line);
     background: var(--surface);
   }

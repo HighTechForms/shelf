@@ -108,7 +108,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
-    padding: 0.5rem 1rem;
+    padding: 0.5rem max(1rem, calc((100% - var(--col)) / 2));
     border-bottom: 1px solid var(--line);
   }
   .crumbs a { text-decoration: none; }
