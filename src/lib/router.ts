@@ -15,7 +15,13 @@ function parse(): Route {
 }
 
 export const route = readable<Route>(parse(), (set) => {
-  const update = () => set(parse());
+  const update = () => {
+    // A new screen starts with nothing focused. Otherwise a button pressed on
+    // the last screen keeps focus (the Library stays mounted between folders),
+    // and a keyboard or mouse Back makes Chrome draw its focus ring on it.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    set(parse());
+  };
   window.addEventListener('hashchange', update);
   return () => window.removeEventListener('hashchange', update);
 });
