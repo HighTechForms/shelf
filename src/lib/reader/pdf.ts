@@ -34,6 +34,8 @@ export interface PdfReader {
 
 export interface PdfOptions {
   mode?: PdfMode;
+  /** Page to open at, 1-based. */
+  startPage?: number;
   /** Tap in the middle third of the screen. */
   onCenterTap?: () => void;
   onPage?: (page: number, total: number) => void;
@@ -90,7 +92,8 @@ export async function openPdf(container: HTMLElement, data: Uint8Array, opts: Pd
   const ctx: Ctx = { doc, total: doc.numPages, container, opts, defaultRatio: first.height / first.width };
 
   let mode: PdfMode = opts.mode ?? 'paged';
-  let view: PdfView = mode === 'paged' ? pagedView(ctx, 1) : scrollView(ctx, 1);
+  const start = Math.max(1, Math.min(ctx.total, opts.startPage ?? 1));
+  let view: PdfView = mode === 'paged' ? pagedView(ctx, start) : scrollView(ctx, start);
 
   const onKey = (ev: KeyboardEvent) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;

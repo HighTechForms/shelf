@@ -2,7 +2,9 @@
   // Reader: checks the book out (device copy, or download and keep one), then
   // opens EPUBs in foliate-js and PDFs in PDF.js.
   import { onDestroy, onMount } from 'svelte';
-  import { describeError, authState, formatFromName, type Problem } from '$lib/sources';
+  import { source, describeError, authState, formatFromName, type Problem } from '$lib/sources';
+  import { bookKey } from '$lib/storage/books';
+  import { getProgress, pdfPage, pdfPosition, ProgressRecorder } from '$lib/library/progress';
   import { checkOut, NotOnDeviceError } from '$lib/library/checkout';
   import { openEpub } from '$lib/reader/epub';
   import type { PdfMode, PdfReader } from '$lib/reader/pdf';
@@ -22,6 +24,7 @@
   const PDF_MODE_KEY = 'reader:pdfMode';
   const format = $derived(formatFromName(name) ?? 'epub');
   let controller: AbortController | null = null;
+  let recorder: ProgressRecorder | null = null;
 
   let phase = $state<'downloading' | 'opening' | 'reading' | 'error' | 'reconnect'>('opening');
   let loaded = $state(0);
@@ -51,6 +54,10 @@
         },
       );
       phase = 'opening';
+      const key = bookKey(source.kind, fileId);
+      const saved = await getProgress(key);
+      recorder?.close();
+      recorder = new ProgressRecorder(key, title);
       const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back([]); };
       if (format === 'pdf') {
         // PDF.js is big, so it loads only when a PDF is opened.
@@ -58,15 +65,24 @@
         pdfMode = (await kvGet<PdfMode>(PDF_MODE_KEY)) ?? 'paged';
         reader = pdf = await openPdf(host, new Uint8Array(await blob.arrayBuffer()), {
           mode: pdfMode,
+          startPage: pdfPage(saved?.position),
           onCenterTap: () => toggleChrome(),
-          onPage: (p, t) => { page = p; pages = t; },
+          onPage: (p, t) => {
+            page = p;
+            pages = t;
+            recorder?.at(pdfPosition(p), t > 1 ? (p - 1) / (t - 1) : 1);
+          },
           onKey,
         });
       } else {
         const file = new File([blob], name, { type: 'application/epub+zip' });
         reader = await openEpub(host, file, {
+          startAt: saved?.position?.startsWith('epubcfi(') ? saved.position : undefined,
           onCenterTap: () => toggleChrome(),
-          onRelocate: (f) => (percent = Math.round(f * 100)),
+          onRelocate: (f, cfi) => {
+            percent = Math.round(f * 100);
+            recorder?.at(cfi, f);
+          },
           onKey,
         });
       }
@@ -122,6 +138,7 @@
   onDestroy(() => {
     controller?.abort();
     clearTimeout(chromeTimer);
+    recorder?.close();
     reader?.destroy();
   });
 

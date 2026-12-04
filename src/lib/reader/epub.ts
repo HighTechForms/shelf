@@ -12,7 +12,9 @@ export interface EpubReader {
 export interface EpubOptions {
   /** Tap in the middle third of the page. */
   onCenterTap?: () => void;
-  onRelocate?: (fraction: number) => void;
+  /** Where to open: a CFI saved earlier. */
+  startAt?: string;
+  onRelocate?: (fraction: number, cfi: string) => void;
   onKey?: (e: KeyboardEvent) => void;
 }
 
@@ -116,8 +118,8 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
   container.addEventListener('click', onMarginClick);
   container.addEventListener('mousemove', onMarginMove);
 
-  view.addEventListener('relocate', ((e: CustomEvent<{ fraction?: number }>) => {
-    opts.onRelocate?.(e.detail.fraction ?? 0);
+  view.addEventListener('relocate', ((e: CustomEvent<{ fraction?: number; cfi?: string }>) => {
+    if (e.detail.cfi) opts.onRelocate?.(e.detail.fraction ?? 0, e.detail.cfi);
   }) as EventListener);
 
   function handleKey(ev: KeyboardEvent) {
@@ -136,7 +138,12 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
   view.renderer.setAttribute('gap', '6%');
   view.renderer.setAttribute('max-inline-size', '720px');
   view.renderer.setStyles(BOOK_CSS);
-  await view.init({ showTextStart: true });
+  try {
+    await view.init(opts.startAt ? { lastLocation: opts.startAt } : { showTextStart: true });
+  } catch {
+    // A saved spot that no longer resolves (the book changed): start fresh.
+    await view.init({ showTextStart: true });
+  }
 
   return {
     next: () => view.goRight(),

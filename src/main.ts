@@ -7,6 +7,7 @@ import { loadLog, log } from '$lib/diagnostics/log';
 import { back } from '$lib/router';
 import { initUpdates } from '$lib/update';
 import { loadBooks } from '$lib/storage/books';
+import { loadProgress } from '$lib/library/progress';
 
 // Native feel: no browser context menu outside text fields.
 document.addEventListener('contextmenu', (e) => {
@@ -25,7 +26,7 @@ window.addEventListener('keydown', (e) => {
 
 async function start() {
   await loadLog();
-  await Promise.all([initSources(), loadRoot(), loadBooks()]);
+  await Promise.all([initSources(), loadRoot(), loadBooks(), loadProgress()]);
   log('app-start', __APP_VERSION__);
   mount(App, { target: document.getElementById('app')! });
   initUpdates();
