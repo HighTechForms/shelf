@@ -3,6 +3,7 @@
   import { rootFolder, clearRoot } from '$lib/library/root';
   import { href, go, back } from '$lib/router';
   import Icon from '../components/Icon.svelte';
+  import { updateReady, checkForUpdate, installUpdate, type CheckResult } from '$lib/update';
 
   const clientId = getClientId() ?? '';
   const shortId = clientId ? `${clientId.slice(0, 8)}…${clientId.slice(clientId.indexOf('.apps'))}` : 'not set';
@@ -18,6 +19,28 @@
     }
     setTimeout(() => (copied = ''), 2000);
   }
+
+  let checking = $state(false);
+  let checked = $state<CheckResult | null>(null);
+  let updating = $state(false);
+
+  async function check() {
+    checking = true;
+    checked = await checkForUpdate();
+    checking = false;
+  }
+
+  async function update() {
+    updating = true;
+    await installUpdate();
+  }
+
+  const checkMessage: Record<CheckResult, string> = {
+    ready: '',
+    current: 'You have the latest version.',
+    offline: 'Couldn’t check: you seem to be offline.',
+    unavailable: 'Updates can’t be checked in this browser window.',
+  };
 
   async function doSignOut() {
     await signOut();
@@ -68,7 +91,17 @@
         <Icon name="chevron" size={18} />
       </a>
 
-      <p class="small muted center">Shelf {__APP_VERSION__} · v0.1 preview</p>
+      <section class="card">
+        <h2>App</h2>
+        <p class="version">Shelf {__APP_VERSION__} · v0.1 preview</p>
+        {#if $updateReady}
+          <p class="small">A new version is ready. Updating reloads Shelf.</p>
+          <button onclick={update} disabled={updating}>{updating ? 'Updating…' : 'Update now'}</button>
+        {:else}
+          <button class="secondary" onclick={check} disabled={checking}>{checking ? 'Checking…' : 'Check for updates'}</button>
+          {#if checked && checkMessage[checked]}<p class="small muted">{checkMessage[checked]}</p>{/if}
+        {/if}
+      </section>
     </div>
   </div>
 </div>
@@ -76,11 +109,12 @@
 <style>
   .stack { display: flex; flex-direction: column; gap: 1rem; }
   h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+  .version { margin: 0 0 0.75rem; }
+  .card p.small { margin: 0.5rem 0; }
   dl { margin: 0 0 1rem; display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; }
   dt { color: var(--muted); }
   dd { margin: 0; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
   .link { display: flex; align-items: center; justify-content: space-between; text-decoration: none; color: var(--text); }
-  .center { text-align: center; }
   .inline { background: none; color: var(--accent); padding: 0; min-height: 0; font: inherit; text-decoration: underline; }
 </style>

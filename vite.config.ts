@@ -129,8 +129,9 @@ export default defineConfig({
     pdfjsAssets(),
     svelte(),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'script',
+      // New versions wait for the Update button (src/lib/update.ts).
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icons/icon.svg'],
       manifest: {
         id: BASE,

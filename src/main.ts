@@ -5,6 +5,7 @@ import { initSources, preloadSignIn } from '$lib/sources';
 import { loadRoot } from '$lib/library/root';
 import { loadLog, log } from '$lib/diagnostics/log';
 import { back } from '$lib/router';
+import { initUpdates } from '$lib/update';
 
 // Native feel: no browser context menu outside text fields.
 document.addEventListener('contextmenu', (e) => {
@@ -26,6 +27,7 @@ async function start() {
   await Promise.all([initSources(), loadRoot()]);
   log('app-start', __APP_VERSION__);
   mount(App, { target: document.getElementById('app')! });
+  initUpdates();
   // Warm up Google sign-in so a later renewal opens its window quickly.
   preloadSignIn().catch(() => {});
 }

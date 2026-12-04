@@ -3,6 +3,7 @@
   import { authState, getClientId } from '$lib/sources';
   import { rootFolder } from '$lib/library/root';
   import ReconnectChip from './components/ReconnectChip.svelte';
+  import UpdateChip from './components/UpdateChip.svelte';
   import Welcome from './screens/Welcome.svelte';
   import Setup from './screens/Setup.svelte';
   import PickRoot from './screens/PickRoot.svelte';
@@ -59,3 +60,5 @@
 {/if}
 
 <ReconnectChip />
+<!-- Not over a book: updating reloads the app, and v0.1 can't keep your place. -->
+{#if screen !== 'read'}<UpdateChip />{/if}
