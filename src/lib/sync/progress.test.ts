@@ -18,6 +18,7 @@ vi.mock('$lib/storage/kv', () => ({
 }));
 vi.mock('idb-keyval', () => ({ keys: async () => [...db.keys()] }));
 vi.mock('$lib/diagnostics/log', () => ({ log: () => {} }));
+vi.mock('$lib/library/covers', () => ({ covers: writable(new Map()), putCover: async () => {} }));
 vi.mock('$lib/sources', () => ({
   hasFreshToken: () => true,
   tokenExpiresAt: writable(null),

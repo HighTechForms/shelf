@@ -72,8 +72,8 @@ interface PdfView {
   destroy(): void;
 }
 
-export async function openPdf(container: HTMLElement, data: Uint8Array, opts: PdfOptions = {}): Promise<PdfReader> {
-  const loading = getDocument({
+function load(data: Uint8Array) {
+  return getDocument({
     data,
     cMapUrl: `${ASSETS}cmaps/`,
     cMapPacked: true,
@@ -83,6 +83,32 @@ export async function openPdf(container: HTMLElement, data: Uint8Array, opts: Pd
     enableXfa: false,
     isOffscreenCanvasSupported: true,
   });
+}
+
+/** Page 1 as a small JPEG data URL, for the Library's cover. */
+export async function firstPageImage(data: Uint8Array, width: number): Promise<string | null> {
+  const loading = load(data);
+  try {
+    const doc = await loading.promise;
+    const page = await doc.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: width / base.width });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    await page.render({ canvas, viewport }).promise;
+    const url = canvas.toDataURL('image/jpeg', 0.8);
+    canvas.width = canvas.height = 0;
+    return url;
+  } catch {
+    return null;
+  } finally {
+    loading.destroy();
+  }
+}
+
+export async function openPdf(container: HTMLElement, data: Uint8Array, opts: PdfOptions = {}): Promise<PdfReader> {
+  const loading = load(data);
 
   let doc: PDFDocumentProxy;
   try {

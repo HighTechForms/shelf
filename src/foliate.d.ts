@@ -1,5 +1,6 @@
 // Minimal types for the parts of vendored foliate-js that Shelf uses.
 declare module '$foliate/view.js' {
+  export function makeBook(file: File): Promise<{ getCover?(): Promise<Blob | null>; destroy?(): void }>;
   export class View extends HTMLElement {
     open(book: Blob | File): Promise<void>;
     init(opts: { lastLocation?: string; showTextStart?: boolean }): Promise<void>;

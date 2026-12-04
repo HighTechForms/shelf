@@ -4,6 +4,8 @@
 import { source } from '$lib/sources';
 import { bookKey, localBook, readBook, saveBook, touchBook } from '$lib/storage/books';
 import { log } from '$lib/diagnostics/log';
+import { ensureCover } from './covers';
+import { syncSoon } from '$lib/sync/progress';
 
 export interface BookRef {
   id: string;
@@ -58,6 +60,9 @@ export async function checkOut(book: BookRef, opts: CheckoutOptions = {}): Promi
   saveBook(
     { key, fileId: book.id, name: book.name, format: book.format, size: blob.size, version: book.version ?? local?.version ?? '' },
     blob,
-  ).catch((e) => log('info', `couldn’t keep a copy of ${book.name}: ${(e as Error)?.message ?? e}`));
+  )
+    .then(() => ensureCover(key))
+    .then((made) => made && syncSoon(true))
+    .catch((e) => log('info', `couldn’t keep a copy of ${book.name}: ${(e as Error)?.message ?? e}`));
   return blob;
 }

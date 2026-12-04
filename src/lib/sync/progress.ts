@@ -1,5 +1,5 @@
-// Syncs reading positions through the hidden app folder: one small JSON file
-// per book (SPEC.md "Syncing progress across devices"). Last write wins by
+// Syncs reading positions and covers through the hidden app folder: one small
+// JSON file per book for each (SPEC.md "Syncing progress across devices"). Last write wins by
 // updatedAt. Pull first, so a newer position from another device beats an
 // older one waiting here; then push what this device has that's newer.
 //
@@ -11,6 +11,7 @@
 import { source, hasFreshToken, tokenExpiresAt, type SourceAdapter } from '$lib/sources';
 import { allProgress, getProgress, putProgress, type Progress } from '$lib/library/progress';
 import { kvGet, kvSet } from '$lib/storage/kv';
+import { covers, putCover } from '$lib/library/covers';
 import { log } from '$lib/diagnostics/log';
 import { get } from 'svelte/store';
 
@@ -19,7 +20,10 @@ const SEEN_KEY = 'sync:progressSeen';
 /** Pull everything at most this often; a push happens whenever there's news. */
 const PULL_EVERY_MS = 60_000;
 
-const fileFor = (book: string) => `${PREFIX}${book.replace(/[^\w.-]/g, '_')}.json`;
+const COVER_PREFIX = 'cover-';
+const safe = (book: string) => book.replace(/[^\w.-]/g, '_');
+const fileFor = (book: string) => `${PREFIX}${safe(book)}.json`;
+const coverFileFor = (book: string) => `${COVER_PREFIX}${safe(book)}.json`;
 
 let running: Promise<void> | null = null;
 let again = false;
@@ -48,6 +52,7 @@ export function syncSoon(pull = false): void {
         if (Date.now() - lastPull > PULL_EVERY_MS) {
           lastPull = Date.now();
           await pullAll(source);
+          await syncCovers(source);
         }
         await pushDirty(source);
       } while (again && hasFreshToken());
@@ -102,6 +107,26 @@ async function pullAll(src: SourceAdapter): Promise<void> {
     seen[f.name] = f.modified;
   }
   await kvSet(SEEN_KEY, seen);
+}
+
+/** Download covers this device lacks; upload covers made here. */
+async function syncCovers(src: SourceAdapter): Promise<void> {
+  const remote = new Set((await src.appData.list(COVER_PREFIX)).map((f) => f.name));
+  const local = get(covers);
+  const localFiles = new Set([...local.keys()].map(coverFileFor));
+  for (const name of remote) {
+    if (localFiles.has(name)) continue;
+    try {
+      const { book, image } = JSON.parse((await src.appData.read(name)) ?? '{}') as { book?: string; image?: string };
+      if (book && image) await putCover(book, image);
+    } catch {
+      /* a broken cover file only costs a title card */
+    }
+  }
+  for (const [book, image] of local) {
+    const name = coverFileFor(book);
+    if (!remote.has(name)) await src.appData.write(name, JSON.stringify({ book, image }));
+  }
 }
 
 async function pushDirty(src: SourceAdapter): Promise<void> {

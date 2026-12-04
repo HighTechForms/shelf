@@ -8,6 +8,7 @@ import { back } from '$lib/router';
 import { initUpdates } from '$lib/update';
 import { loadBooks } from '$lib/storage/books';
 import { loadProgress } from '$lib/library/progress';
+import { loadCovers } from '$lib/library/covers';
 import { initSync } from '$lib/sync/progress';
 import { loadPrefs } from '$lib/reader/prefs';
 import { initTheme } from '$lib/theme';
@@ -29,7 +30,7 @@ window.addEventListener('keydown', (e) => {
 
 async function start() {
   await loadLog();
-  await Promise.all([initSources(), loadRoot(), loadBooks(), loadProgress(), loadPrefs()]);
+  await Promise.all([initSources(), loadRoot(), loadBooks(), loadProgress(), loadPrefs(), loadCovers()]);
   initTheme();
   log('app-start', __APP_VERSION__);
   mount(App, { target: document.getElementById('app')! });

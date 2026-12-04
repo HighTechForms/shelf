@@ -90,7 +90,7 @@
       const key = bookKey(source.kind, fileId);
       const saved = await getProgress(key);
       recorder?.close();
-      recorder = new ProgressRecorder(key, title, () => syncSoon());
+      recorder = new ProgressRecorder(key, title, format, () => syncSoon());
       const onKey = (e: KeyboardEvent) => {
         if (e.key !== 'Escape') return;
         if (sheet) sheet = null;

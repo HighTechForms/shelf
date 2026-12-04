@@ -9,6 +9,8 @@ export interface Progress {
   /** Book key: `${sourceKind}:${fileId}` */
   book: string;
   title: string;
+  /** 'epub' or 'pdf', so Continue reading can open it from any device. */
+  format?: string;
   /** EPUB: a CFI. PDF: `page:12`. */
   position: string;
   /** 0–1 through the book. */
@@ -89,14 +91,16 @@ export function deviceName(): string {
 export class ProgressRecorder {
   #book: string;
   #title: string;
+  #format: string;
   #start: string | null = null;
   #pending: { position: string; percent: number } | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #onSaved?: (p: Progress) => void;
 
-  constructor(book: string, title: string, onSaved?: (p: Progress) => void) {
+  constructor(book: string, title: string, format: string, onSaved?: (p: Progress) => void) {
     this.#book = book;
     this.#title = title;
+    this.#format = format;
     this.#onSaved = onSaved;
     document.addEventListener('visibilitychange', this.#onHide);
     window.addEventListener('pagehide', this.#onHide);
@@ -126,6 +130,7 @@ export class ProgressRecorder {
     const p: Progress = {
       book: this.#book,
       title: this.#title,
+      format: this.#format,
       position: next.position,
       percent: Math.max(0, Math.min(1, next.percent)),
       finished: false,
