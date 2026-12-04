@@ -338,7 +338,7 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 
 &#91;embedded content: roadmap · 4 phases, 3 gates\]
 
-**Change, 4 Dec 2026:** basic PDF viewing moved into v0.1, because the owner's library is mostly PDFs and Gate 1 needs a week of real reading. It downloads the whole file (as for EPUB), shows pages in a vertical scroll fitted to the screen width, and has no zoom, saved position or offline copy yet; those stay in their original phases, and byte-range streaming stays in v1.0.
+**Change, 4 Dec 2026:** basic PDF viewing moved into v0.1, because the owner's library is mostly PDFs and Gate 1 needs a week of real reading. It downloads the whole file (as for EPUB), shows one page per screen scaled to fit (turned like an EPUB) or, by a Pages/Scroll switch remembered per device, a vertical scroll fitted to the width, and has no zoom, saved position or offline copy yet; those stay in their original phases, and byte-range streaming stays in v1.0.
 
 Each gate is a go/no-go check: if Gate 1 fails, the setup and sign-in flow is reworked before anything else is built. Phases are sized by scope, not dates; dates can be set once the open questions below are answered.
 

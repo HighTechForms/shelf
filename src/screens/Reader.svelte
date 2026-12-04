@@ -4,6 +4,8 @@
   import { onDestroy, onMount } from 'svelte';
   import { source, describeError, authState, formatFromName, type Problem } from '$lib/sources';
   import { openEpub } from '$lib/reader/epub';
+  import type { PdfMode, PdfReader } from '$lib/reader/pdf';
+  import { kvGet, kvSet } from '$lib/storage/kv';
   import { formatSize } from '$lib/library/listing.svelte';
   import { back } from '$lib/router';
   import Icon from '../components/Icon.svelte';
@@ -13,6 +15,10 @@
 
   let host: HTMLDivElement;
   let reader: { destroy(): void } | null = null;
+  let pdf: PdfReader | null = null;
+  /** Pages or scroll for PDFs; remembered on this device. */
+  let pdfMode = $state<PdfMode>('paged');
+  const PDF_MODE_KEY = 'reader:pdfMode';
   const format = $derived(formatFromName(name) ?? 'epub');
   let controller: AbortController | null = null;
 
@@ -44,7 +50,9 @@
       if (format === 'pdf') {
         // PDF.js is big, so it loads only when a PDF is opened.
         const { openPdf } = await import('$lib/reader/pdf');
-        reader = await openPdf(host, new Uint8Array(await blob.arrayBuffer()), {
+        pdfMode = (await kvGet<PdfMode>(PDF_MODE_KEY)) ?? 'paged';
+        reader = pdf = await openPdf(host, new Uint8Array(await blob.arrayBuffer()), {
+          mode: pdfMode,
           onCenterTap: () => toggleChrome(),
           onPage: (p, t) => { page = p; pages = t; },
           onKey,
@@ -70,6 +78,12 @@
         phase = 'error';
       }
     }
+  }
+
+  function switchPdfMode() {
+    pdfMode = pdfMode === 'paged' ? 'scroll' : 'paged';
+    pdf?.setMode(pdfMode);
+    kvSet(PDF_MODE_KEY, pdfMode);
   }
 
   function toggleChrome() {
@@ -135,11 +149,16 @@
     <header class="chrome top">
       <button class="icon" onclick={() => back([])} aria-label="Back to library"><Icon name="back" /></button>
       <h1>{title}</h1>
+      {#if format === 'pdf'}
+        <button class="mode" onclick={switchPdfMode} aria-label={pdfMode === 'paged' ? 'Switch to scrolling' : 'Switch to pages'}>
+          {pdfMode === 'paged' ? 'Scroll' : 'Pages'}
+        </button>
+      {/if}
     </header>
     <footer class="chrome bottom small">
       {#if format === 'pdf'}
         <span>Page {page} of {pages}</span>
-        <span class="muted">Scroll, or tap the sides to move a screen</span>
+        <span class="muted">{pdfMode === 'paged' ? 'Tap the sides or swipe to turn pages' : 'Scroll, or tap the sides to move a screen'}</span>
       {:else}
         <span>{percent}%</span>
         <span class="muted">Tap the sides or swipe to turn pages</span>
@@ -185,6 +204,13 @@
   .chrome.top { top: 0; padding: calc(var(--safe-top) + 0.25rem) 0.5rem 0.25rem; }
   .chrome.top h1 { font-size: 1rem; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chrome.top button { color: inherit; }
+  .chrome.top .mode {
+    background: transparent;
+    border: 1px solid currentColor;
+    padding: 0.3rem 0.8rem;
+    min-height: 36px;
+    font-size: 0.9rem;
+  }
   .chrome.bottom {
     bottom: 0;
     justify-content: space-between;
