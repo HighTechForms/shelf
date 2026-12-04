@@ -203,4 +203,4 @@ Planned for v1.0: [Open Library](https://openlibrary.org/developers/api) and Goo
 
 ## License
 
-To be decided (MIT suggested). Bundled libraries and fonts keep their own licenses, listed above.
+[MIT](LICENSE). Bundled libraries and fonts keep their own licenses, listed above.
