@@ -34,7 +34,16 @@ export interface PdfReader {
   setMode(mode: PdfMode): void;
   /** Go to a page, 1-based. */
   goToPage(page: number): void;
+  /** The PDF's own bookmarks, if it has any, flattened with their depth. */
+  outline(): Promise<OutlineItem[]>;
   destroy(): void;
+}
+
+export interface OutlineItem {
+  label: string;
+  /** 1-based. */
+  page: number;
+  depth: number;
 }
 
 export interface PdfOptions {
@@ -145,12 +154,44 @@ export async function openPdf(container: HTMLElement, data: Uint8Array, opts: Pd
     goToPage(page) {
       view.goTo(Math.max(1, Math.min(ctx.total, page)));
     },
+    async outline() {
+      const out: OutlineItem[] = [];
+      try {
+        await walkOutline(doc, (await doc.getOutline()) ?? [], 0, out);
+      } catch {
+        /* a broken outline just means no bookmarks */
+      }
+      return out;
+    },
     destroy() {
       window.removeEventListener('keydown', onKey);
       view.destroy();
       loading.destroy();
     },
   };
+}
+
+type OutlineNode = { title: string; dest: string | unknown[] | null; items?: OutlineNode[] };
+
+async function walkOutline(doc: PDFDocumentProxy, nodes: OutlineNode[], depth: number, out: OutlineItem[]) {
+  for (const n of nodes) {
+    const page = await destPage(doc, n.dest);
+    if (page) out.push({ label: n.title?.trim() || 'Untitled', page, depth });
+    if (n.items?.length) await walkOutline(doc, n.items, page ? depth + 1 : depth, out);
+  }
+}
+
+/** The 1-based page a bookmark points at, or null (say, a link to a website). */
+async function destPage(doc: PDFDocumentProxy, dest: string | unknown[] | null): Promise<number | null> {
+  try {
+    const explicit = typeof dest === 'string' ? await doc.getDestination(dest) : dest;
+    const target = explicit?.[0];
+    if (typeof target === 'number') return target + 1;
+    if (target && typeof target === 'object') return (await doc.getPageIndex(target as never)) + 1;
+  } catch {
+    /* fall through */
+  }
+  return null;
 }
 
 // ----- Shared drawing -----

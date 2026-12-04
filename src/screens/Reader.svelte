@@ -53,6 +53,7 @@
   const look: Look = $derived(lookFor($prefs.theme, $systemDark));
   const epubStyle = (p: ReaderPrefs, l: Look): EpubStyle => ({
     look: l, font: p.font, size: p.size, lineHeight: p.lineHeight, margin: p.margin, layout: p.epubLayout,
+    skipBlank: !p.showBlankPages,
   });
 
   // Apply settings live.
@@ -111,6 +112,8 @@
           },
           onKey,
         });
+        // Bookmarks, as `page:N` entries in the same Contents list as EPUBs.
+        pdf.outline().then((items) => (toc = items.map((i) => ({ label: i.label, href: pdfPosition(i.page), depth: i.depth }))));
       } else {
         const file = new File([blob], name, { type: 'application/epub+zip' });
         reader = epub = await openEpub(host, file, {
@@ -178,7 +181,25 @@
   async function openChapter(href: string) {
     sheet = null;
     chrome = false;
-    await epub?.goTo(href);
+    if (format === 'pdf') pdf?.goToPage(pdfPage(href) ?? 1);
+    else await epub?.goTo(href);
+  }
+
+  /** For PDFs, the bookmark covering the current page. */
+  const currentHref = $derived.by(() => {
+    if (format !== 'pdf') return tocHref;
+    let at = '';
+    for (const t of toc) if ((pdfPage(t.href) ?? 0) <= page) at = t.href;
+    return at;
+  });
+
+  let pageInput = $state('');
+  function goToTypedPage(ev: SubmitEvent) {
+    ev.preventDefault();
+    const n = parseInt(pageInput, 10);
+    if (!Number.isFinite(n)) return;
+    pageInput = '';
+    openChapter(pdfPosition(Math.max(1, Math.min(pages, n))));
   }
 
   function openSheet(which: 'look' | 'toc') {
@@ -294,7 +315,7 @@
     <header class="chrome top">
       <button class="icon" onclick={() => back([])} aria-label="Back to library"><Icon name="back" /></button>
       <h1>{title}</h1>
-      {#if format === 'epub' && toc.length}
+      {#if format === 'pdf' || toc.length}
         <button class="tool" class:on={sheet === 'toc'} onclick={() => openSheet('toc')}>Contents</button>
       {/if}
       <button class="tool aa" class:on={sheet === 'look'} onclick={() => openSheet('look')} aria-label="Reading settings">Aa</button>
@@ -316,10 +337,24 @@
     <button class="scrim" aria-label="Close" onclick={() => (sheet = null)}></button>
     <div class="sheet" role="dialog" aria-label={sheet === 'toc' ? 'Contents' : 'Reading settings'}>
       {#if sheet === 'toc'}
+        {#if format === 'pdf'}
+          <div class="jump">
+            <button class="secondary" onclick={() => openChapter(pdfPosition(1))}>Go to start</button>
+            <form onsubmit={goToTypedPage}>
+              <label for="page-no">Page</label>
+              <input id="page-no" type="number" inputmode="numeric" min="1" max={pages} placeholder={String(page)} bind:value={pageInput} />
+              <span class="muted">of {pages}</span>
+              <button type="submit" disabled={!pageInput}>Go</button>
+            </form>
+          </div>
+          {#if !toc.length}
+            <p class="small muted none">This PDF has no bookmarks for a contents list.</p>
+          {/if}
+        {/if}
         <ul class="toc">
           {#each toc as item, i (i)}
             <li>
-              <button class:current={item.href === tocHref} style:padding-left="{1 + item.depth * 1.1}rem" onclick={() => openChapter(item.href)}>
+              <button class:current={item.href === currentHref} style:padding-left="{1 + item.depth * 1.1}rem" onclick={() => openChapter(item.href)}>
                 {item.label}
               </button>
             </li>
@@ -508,6 +543,18 @@
     padding: 0.5rem 0 calc(var(--safe-bottom) + 0.75rem);
   }
   .toc { list-style: none; margin: 0; padding: 0; }
+  .jump { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.5rem 1rem 0.75rem; border-bottom: 1px solid var(--line); }
+  .jump form { display: flex; align-items: center; gap: 0.4rem; }
+  .jump input {
+    font: inherit;
+    width: 4.5rem;
+    padding: 0.55rem 0.6rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .none { padding: 0.75rem 1rem 0; margin: 0; }
   .toc button {
     display: block;
     width: 100%;
