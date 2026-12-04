@@ -2,6 +2,8 @@
   import { account, signOut, getClientId } from '$lib/sources';
   import { rootFolder, clearRoot } from '$lib/library/root';
   import { forgetLibrary } from '$lib/library/forget';
+  import { onDevice, listBooks, removeAllBooks, type LocalBook } from '$lib/storage/books';
+  import { formatSize } from '$lib/library/listing.svelte';
   import { href, go, back } from '$lib/router';
   import Icon from '../components/Icon.svelte';
   import { updateReady, checkForUpdate, installUpdate, type CheckResult } from '$lib/update';
@@ -19,6 +21,20 @@
       copied = 'Couldn’t copy';
     }
     setTimeout(() => (copied = ''), 2000);
+  }
+
+  // Books on this device. Return to Shelf for single books comes in v1.0;
+  // until then, one button clears them all.
+  let books = $state<LocalBook[]>([]);
+  let confirmRemove = $state(false);
+  const used = $derived(books.reduce((n, b) => n + (b.size || 0), 0));
+  $effect(() => {
+    void $onDevice;
+    listBooks().then((b) => (books = b));
+  });
+  async function removeAll() {
+    await removeAllBooks();
+    confirmRemove = false;
   }
 
   let checking = $state(false);
@@ -74,7 +90,7 @@
         </dl>
         {#if confirming}
           <div class="notice warn">
-            <p>Sign out of Google Drive on this device? Shelf forgets the sign-in and your books folder choice. Your client ID stays, so signing in again is quick. Nothing in your Drive changes.</p>
+            <p>Sign out of Google Drive on this device? Shelf forgets the sign-in, your books folder choice and the books downloaded to this device. Your client ID stays, so signing in again is quick. Nothing in your Drive changes.</p>
             <div class="actions">
               <button onclick={doSignOut}>Sign out</button>
               <button class="secondary" onclick={() => (confirming = false)}>Cancel</button>
@@ -92,6 +108,26 @@
         </span>
         <Icon name="chevron" size={18} />
       </a>
+
+      <section class="card">
+        <h2>Books on this device</h2>
+        {#if books.length}
+          <p class="version">{books.length} book{books.length === 1 ? '' : 's'} · {formatSize(used)}. They open offline.</p>
+          {#if confirmRemove}
+            <div class="notice warn">
+              <p>Remove all {books.length} downloaded book{books.length === 1 ? '' : 's'} from this device? They stay in your Drive and download again when you open them.</p>
+              <div class="actions">
+                <button onclick={removeAll}>Remove all</button>
+                <button class="secondary" onclick={() => (confirmRemove = false)}>Cancel</button>
+              </div>
+            </div>
+          {:else}
+            <button class="secondary" onclick={() => (confirmRemove = true)}>Remove all downloaded books</button>
+          {/if}
+        {:else}
+          <p class="small muted">None yet. Books you open are kept here so they open instantly, even offline.</p>
+        {/if}
+      </section>
 
       <section class="card">
         <h2>App</h2>

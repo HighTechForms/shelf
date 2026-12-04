@@ -1,8 +1,9 @@
 <script lang="ts">
-  // v0.1 reader: download to memory, then open EPUBs in foliate-js and PDFs
-  // in PDF.js. Nothing is saved yet (no OPFS copy, no position): that's v0.5.
+  // Reader: checks the book out (device copy, or download and keep one), then
+  // opens EPUBs in foliate-js and PDFs in PDF.js.
   import { onDestroy, onMount } from 'svelte';
-  import { source, describeError, authState, formatFromName, type Problem } from '$lib/sources';
+  import { describeError, authState, formatFromName, type Problem } from '$lib/sources';
+  import { checkOut, NotOnDeviceError } from '$lib/library/checkout';
   import { openEpub } from '$lib/reader/epub';
   import type { PdfMode, PdfReader } from '$lib/reader/pdf';
   import { kvGet, kvSet } from '$lib/storage/kv';
@@ -11,7 +12,7 @@
   import Icon from '../components/Icon.svelte';
   import ProblemView from '../components/ProblemView.svelte';
 
-  let { fileId, name, size }: { fileId: string; name: string; size?: number } = $props();
+  let { fileId, name, size, version }: { fileId: string; name: string; size?: number; version?: string } = $props();
 
   let host: HTMLDivElement;
   let reader: { destroy(): void } | null = null;
@@ -22,7 +23,7 @@
   const format = $derived(formatFromName(name) ?? 'epub');
   let controller: AbortController | null = null;
 
-  let phase = $state<'downloading' | 'opening' | 'reading' | 'error' | 'reconnect'>('downloading');
+  let phase = $state<'downloading' | 'opening' | 'reading' | 'error' | 'reconnect'>('opening');
   let loaded = $state(0);
   let total = $state<number | undefined>(undefined);
   let problem = $state<Problem | null>(null);
@@ -36,14 +37,18 @@
 
   async function start() {
     problem = null;
-    phase = 'downloading';
+    phase = 'opening';
     loaded = 0;
     total = size;
     controller = new AbortController();
     try {
-      const blob = await source.download(
-        { id: fileId, name, size },
-        { signal: controller.signal, onProgress: (n, t) => { loaded = n; total = t ?? size; } },
+      const blob = await checkOut(
+        { id: fileId, name, size, version, format },
+        {
+          signal: controller.signal,
+          onDownload: () => (phase = 'downloading'),
+          onProgress: (n, t) => { loaded = n; total = t ?? size; },
+        },
       );
       phase = 'opening';
       const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back([]); };
@@ -68,6 +73,11 @@
       phase = 'reading';
       hideChromeSoon();
     } catch (e) {
+      if (e instanceof NotOnDeviceError) {
+        problem = { code: 'offline', title: 'This book isn’t on this device yet', message: 'You’re offline, and this book hasn’t been downloaded here. Open it once while online and Shelf keeps a copy for offline reading.' };
+        phase = 'error';
+        return;
+      }
       const p = describeError(e);
       if (p === 'reconnect') phase = 'reconnect';
       else if (e instanceof Error && e.name === 'PdfOpenError') {

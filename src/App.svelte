@@ -53,6 +53,7 @@
       fileId={$route.parts[1]}
       name={$route.query.get('name') ?? 'Book'}
       size={Number($route.query.get('size')) || undefined}
+      version={$route.query.get('v') ?? undefined}
     />
   {/key}
 {:else if $rootFolder}

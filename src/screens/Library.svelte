@@ -2,7 +2,9 @@
   // v0.1 Library: the root folder's tree as plain rows. Covers, search,
   // grouping and filters come in later phases.
   import { onDestroy } from 'svelte';
-  import type { Entry, FolderRef } from '$lib/sources';
+  import { source, type Entry, type FolderRef } from '$lib/sources';
+  import { onDevice, bookKey } from '$lib/storage/books';
+  import { online } from '$lib/net';
   import { Listing, formatSize } from '$lib/library/listing.svelte';
   import { folderName, trailTo } from '$lib/library/trail';
   import { href, go } from '$lib/router';
@@ -37,8 +39,12 @@
     return id === root.id ? href([]) : href(['shelf', id]);
   }
 
+  const here = (e: Entry) => $onDevice.has(bookKey(source.kind, e.id));
+  /** Offline, only books on the device can open. */
+  const unavailable = (e: Entry) => (!$online || listing.offline) && !here(e);
+
   function openBook(e: Entry) {
-    go(['read', e.id], { name: e.name, size: String(e.size ?? '') });
+    go(['read', e.id], { name: e.name, size: String(e.size ?? ''), v: e.version });
   }
 </script>
 
@@ -92,10 +98,13 @@
                 <Icon name="chevron" size={18} />
               </a>
             {:else}
-              <button class="row" onclick={() => openBook(e)}>
+              <button class="row" class:dim={unavailable(e)} onclick={() => openBook(e)}>
                 <span class="glyph"><Icon name={e.format === 'pdf' ? 'pdf' : 'book'} /></span>
                 <span class="name">{e.name.replace(/\.(epub|pdf)$/i, '')}</span>
-                <span class="meta">{e.format?.toUpperCase()} · {formatSize(e.size)}</span>
+                <span class="meta">
+                  {#if here(e)}<span class="here-badge" title="On this device: opens offline"><Icon name="check" size={14} /></span>{/if}
+                  {e.format?.toUpperCase()} · {formatSize(e.size)}
+                </span>
               </button>
             {/if}
           </li>
@@ -116,6 +125,8 @@
   }
   .crumbs a { text-decoration: none; }
   .here { font-weight: 600; }
+  .dim { opacity: 0.5; }
+  .here-badge { display: inline-flex; vertical-align: -2px; color: var(--accent); margin-right: 0.2rem; }
   .note { max-width: var(--col); margin: 0.6rem auto 0; padding: 0 1rem; }
   .loading { border-radius: 0; height: 3px; }
   .loading > div { width: 40%; animation: slide 1s ease-in-out infinite; }
