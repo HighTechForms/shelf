@@ -21,6 +21,10 @@ const BOOK_CSS = `
   @namespace epub "http://www.idpf.org/2007/ops";
   html { color-scheme: light; }
   body { -webkit-user-select: text; user-select: text; }
+  /* Arrow over the page, hand over the page-turn zones; links keep theirs. */
+  html, html * { cursor: default; }
+  html.shelf-turn, html.shelf-turn * { cursor: pointer; }
+  a[href], a[href] * { cursor: pointer; }
   p, li, blockquote, dd { line-height: 1.5; hyphens: auto; -webkit-hyphens: auto; }
 `;
 
@@ -29,24 +33,48 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
   view.style.cssText = 'display:block;width:100%;height:100%';
   container.append(view);
 
+  type Zone = 'prev' | 'next' | 'menu';
+
+  /** Which tap zone an x position (in app coordinates) falls in. Left and
+   * right thirds turn pages, the middle shows the toolbar; this includes the
+   * page margins, which sit outside the book's iframe. */
+  function zoneAt(x: number): Zone {
+    const box = container.getBoundingClientRect();
+    const f = (x - box.left) / (box.width || 1);
+    return f < 1 / 3 ? 'prev' : f > 2 / 3 ? 'next' : 'menu';
+  }
+
+  function act(zone: Zone) {
+    if (zone === 'prev') view.goLeft();
+    else if (zone === 'next') view.goRight();
+    else opts.onCenterTap?.();
+  }
+
   view.addEventListener('load', ((e: CustomEvent<{ doc: Document }>) => {
     const doc = e.detail.doc;
+    // The iframe is wider than the screen in paginated mode, so convert
+    // positions inside it to app coordinates.
+    const toApp = (ev: MouseEvent) =>
+      ((doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect().left ?? 0) + ev.clientX;
     doc.addEventListener('click', (ev: MouseEvent) => {
       // Don't treat link taps or text selection as page turns.
       if ((ev.target as Element | null)?.closest?.('a[href]')) return;
       if (doc.getSelection()?.toString()) return;
-      // The iframe is wider than the screen in paginated mode, so convert the
-      // tap to app coordinates and compare with the reader's visible box.
-      const frame = doc.defaultView?.frameElement as HTMLElement | null;
-      const x = (frame?.getBoundingClientRect().left ?? 0) + ev.clientX;
-      const box = container.getBoundingClientRect();
-      const third = (x - box.left) / (box.width || 1);
-      if (third < 0.33) view.goLeft();
-      else if (third > 0.67) view.goRight();
-      else opts.onCenterTap?.();
+      act(zoneAt(toApp(ev)));
+    });
+    doc.addEventListener('mousemove', (ev: MouseEvent) => {
+      doc.documentElement.classList.toggle('shelf-turn', zoneAt(toApp(ev)) !== 'menu');
     });
     doc.addEventListener('keydown', (ev: KeyboardEvent) => handleKey(ev));
   }) as EventListener);
+
+  // Clicks in the margins around the page land here, not in the iframe.
+  const onMarginClick = (ev: MouseEvent) => act(zoneAt(ev.clientX));
+  const onMarginMove = (ev: MouseEvent) => {
+    container.style.cursor = zoneAt(ev.clientX) === 'menu' ? 'default' : 'pointer';
+  };
+  container.addEventListener('click', onMarginClick);
+  container.addEventListener('mousemove', onMarginMove);
 
   view.addEventListener('relocate', ((e: CustomEvent<{ fraction?: number }>) => {
     opts.onRelocate?.(e.detail.fraction ?? 0);
@@ -75,6 +103,8 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
     prev: () => view.goLeft(),
     destroy() {
       window.removeEventListener('keydown', onWindowKey);
+      container.removeEventListener('click', onMarginClick);
+      container.removeEventListener('mousemove', onMarginMove);
       view.close();
       view.remove();
     },
