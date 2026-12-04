@@ -71,6 +71,38 @@ function bookCss(s: EpubStyle): string {
 `;
 }
 
+const FORCED = new Set(['page', 'always', 'left', 'right', 'recto', 'verso', 'column']);
+const MEDIA = 'img, svg, image, video, canvas, table, hr, math, iframe, object';
+
+/** Books often force a page break on an empty element at the very start or
+ * end of a chapter (Calibre starts each chapter with an empty line and an
+ * empty "page break after" div), which leaves a blank page. Cancel such a
+ * break when nothing comes before it, or nothing after it, in the chapter.
+ * Breaks between real content (say, two chapters in one file) are kept. */
+export function cancelEmptyBreaks(doc: Document) {
+  const win = doc.defaultView;
+  const body = doc.body;
+  if (!win || !body) return;
+  const hasContent = (r: Range) => !!r.toString().trim() || !!r.cloneContents().querySelector(MEDIA);
+  for (const el of body.querySelectorAll<HTMLElement>('*')) {
+    if (el.textContent?.trim() || el.matches(MEDIA) || el.querySelector(MEDIA)) continue;
+    const cs = win.getComputedStyle(el);
+    const before = FORCED.has(cs.breakBefore);
+    const after = FORCED.has(cs.breakAfter);
+    if (!before && !after) continue;
+    const head = doc.createRange();
+    head.setStart(body, 0);
+    head.setEndBefore(el);
+    const tail = doc.createRange();
+    tail.setStartAfter(el);
+    tail.setEnd(body, body.childNodes.length);
+    if (!hasContent(head) || !hasContent(tail)) {
+      el.style.setProperty('break-before', 'auto', 'important');
+      el.style.setProperty('break-after', 'auto', 'important');
+    }
+  }
+}
+
 /** Whether the visible part of a page has no words or pictures. */
 function isBlank(range: Range): boolean {
   if (range.toString().trim()) return false;
@@ -137,6 +169,8 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
 
   view.addEventListener('load', ((e: CustomEvent<{ doc: Document }>) => {
     const doc = e.detail.doc;
+    // Runs before foliate lays the chapter out, so these blank pages are never drawn.
+    if (style.skipBlank) cancelEmptyBreaks(doc);
     // Touches on the page itself; the iframe's window sees them before its document.
     if (doc.defaultView) guardTaps(doc.defaultView);
     // The iframe is wider than the screen in paginated mode, so convert
