@@ -276,12 +276,12 @@ Reading position syncs through a hidden app folder in your own cloud account, so
   "percent": 0.42,
   "finished": false,
   "updatedAt": "2026-12-03T23:41:07Z",
-  "device": "iPhone"
+  "device": "Android phone"
 }
 ```
 
 - **When:** written a few seconds after you stop turning pages, when the reader closes, and when the app goes to the background. Read when a book opens and when Home loads.
-- **Conflicts:** last write wins by `updatedAt`. If another device is more than a few pages ahead, Shelf asks: "You're further along on your iPad. Jump to page 212?"
+- **Conflicts:** last write wins by `updatedAt`. If another device is more than a few pages ahead, Shelf asks: "You're further along on your Windows PC. Jump to page 212?"
 - **Offline:** changes queue locally and upload on reconnect.
 
 Books from a second source (say OneDrive) still sync through the one sync home, so you sign in to the sync home on every device. Settings can sync too (theme, fonts), with a per-device override for things like font size on a phone versus a tablet.
@@ -401,7 +401,7 @@ Your review on 3 Dec 2026 settled the first round; three smaller questions remai
 | Question | Decision |
 | --- | --- |
 | Name | Shelf |
-| Target devices | Android and desktop (Windows, Mac, Linux). iPhone and iPad are not supported; Apple's limits on web apps are not worked around |
+| Target devices | Android and desktop (Windows, Mac, Linux). iPhone and iPad are not supported; Apple's limits on web apps are not worked around. Why, as of Dec 2026: every iOS browser must use WebKit; Safari blocks the Google cookies that silent token renewal needs, so sign-in would be asked for about every hour; Safari clears a site's storage after 7 days without a visit (home-screen apps are exempt but keep separate storage, and the Google sign-in window is unreliable there); there is no install prompt; and Apple's web-app support has shifted (home-screen apps were briefly removed in the EU in 2024). Each fix would need a server or Safari-only workarounds. Revisit if Apple lifts these limits |
 | Formats in v1 | EPUB, PDF, plain text (`.txt`) and single-file HTML (`.htm`, `.html`, `.xhtml`) |
 | Library organization | Folders as you keep them (`Books/Topics/Author`), in one Library screen with fuzzy search over book details, filters, and grouping by folder, author, topic, fiction or nonfiction, and subject, using free book-data services (see Library and metadata) |
 | Book-data sources | Open Library (no key) and Google Books (optional API key from your own project) |

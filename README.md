@@ -6,7 +6,7 @@ Shelf is a free, installable web app that turns a folder in your Google Drive (s
 
 - **Live app:** https://hightechforms.github.io/shelf/
 - **Status:** v0.5 "Read for real", in daily use (see [Roadmap](#roadmap)).
-- **Works on:** Android (Chrome) and desktop Chrome or Edge on Windows, Mac and Linux. iPhone and iPad are not supported.
+- **Works on:** Android (Chrome) and desktop Chrome or Edge on Windows, Mac and Linux. iPhone and iPad are not supported ([why?](#why-not-iphone-or-ipad)).
 
 ## Contents
 
@@ -38,6 +38,10 @@ Shelf is a free, installable web app that turns a folder in your Google Drive (s
   - PDFs: one page per screen fitted to the screen, or a vertical scroll fitted to the width; optional "dark pages" in the Dark and Black themes.
 - **Your place follows you.** Reading positions sync between your devices through a hidden folder in your own Google Drive. If another device is further along, Shelf offers to jump there.
 - **Installs like an app,** with its own icon and window. Updates download in the background, and Shelf shows an **Update** button when one is ready.
+
+### Why not iPhone or iPad?
+
+Not out of preference: Apple limits what web apps can do there, and every iPhone and iPad browser, Chrome included, has to use Safari's engine. Shelf would ask you to sign in to Google about every hour, and Safari can clear downloaded books after a week without a visit. Fixing either would need a server, and Shelf has none by design. If Apple lifts these limits, iPhone and iPad support can be looked at again.
 
 ## Privacy
 
