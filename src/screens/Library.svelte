@@ -3,7 +3,7 @@
   // you're partway through in a Continue reading strip at the top. Search,
   // grouping and filters come in v1.0.
   import { onDestroy } from 'svelte';
-  import { source, formatFromName, type Entry, type FolderRef } from '$lib/sources';
+  import { source, formatFromName, titleFromName, type Entry, type FolderRef } from '$lib/sources';
   import { onDevice, bookKey, localBook } from '$lib/storage/books';
   import { allProgress, type Progress } from '$lib/library/progress';
   import { covers, ensureCover } from '$lib/library/covers';
@@ -61,7 +61,7 @@
     localStorage.setItem('library:view', view);
   }
 
-  const stem = (name: string) => name.replace(/\.(epub|pdf)$/i, '');
+  const stem = titleFromName;
   const folders = $derived(listing.entries.filter((e) => e.kind === 'folder'));
   const books = $derived(listing.entries.filter((e) => e.kind !== 'folder'));
 
@@ -178,7 +178,7 @@
             {@const p = $allProgress.get(keyOf(e))}
             <li>
               <button class="row" class:dim={unavailable(e)} onclick={() => openBook(e)}>
-                <span class="glyph"><Icon name={e.format === 'pdf' ? 'pdf' : 'book'} /></span>
+                <span class="glyph"><Icon name={e.format === 'epub' ? 'book' : 'pdf'} /></span>
                 <span class="name">{stem(e.name)}</span>
                 <span class="meta">
                   {#if here(e)}<span class="here-badge" title="On this device: opens offline"><Icon name="check" size={14} /></span>{/if}

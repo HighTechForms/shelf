@@ -2,7 +2,7 @@
 // Nothing outside src/lib/sources/ should know which provider it talks to.
 
 export type SourceKind = 'gdrive' | 'onedrive' | 'dropbox' | 'webdav';
-export type BookFormat = 'epub' | 'pdf' | 'mobi' | 'azw3' | 'fb2' | 'cbz';
+export type BookFormat = 'epub' | 'pdf' | 'txt' | 'html' | 'mobi' | 'azw3' | 'fb2' | 'cbz';
 
 export interface Account {
   name: string;
@@ -56,11 +56,25 @@ export interface SourceAdapter {
 }
 
 /** Formats Shelf opens in v1. Everything else in a folder is hidden. */
-export const SUPPORTED_FORMATS: readonly BookFormat[] = ['epub', 'pdf'];
+export const SUPPORTED_FORMATS: readonly BookFormat[] = ['epub', 'pdf', 'txt', 'html'];
+
+const EXTENSIONS: Record<string, BookFormat> = {
+  epub: 'epub',
+  pdf: 'pdf',
+  txt: 'txt',
+  htm: 'html',
+  html: 'html',
+  xhtml: 'html',
+};
 
 export function formatFromName(name: string): BookFormat | undefined {
   const ext = name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
-  return SUPPORTED_FORMATS.find((f) => f === ext);
+  return ext ? EXTENSIONS[ext] : undefined;
+}
+
+/** A file name without its book extension, for showing as a title. */
+export function titleFromName(name: string): string {
+  return name.replace(/\.(epub|pdf|txt|x?html?)$/i, '');
 }
 
 /** Thrown when a token can't be renewed without the user tapping something. */

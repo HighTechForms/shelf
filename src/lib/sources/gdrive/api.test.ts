@@ -11,7 +11,7 @@ const { toEntries, sortEntries, listFolder, backoffMs } = await import('./api');
 const FOLDER = 'application/vnd.google-apps.folder';
 
 describe('toEntries', () => {
-  it('keeps folders and EPUB/PDF files, drops everything else', () => {
+  it('keeps folders and EPUB, PDF, TXT and HTML files, drops everything else', () => {
     const entries = toEntries([
       { id: '1', name: 'History', mimeType: FOLDER },
       { id: '2', name: 'Dune.epub', mimeType: 'application/epub+zip', size: '1234', md5Checksum: 'abc', modifiedTime: 't' },
@@ -20,8 +20,11 @@ describe('toEntries', () => {
       { id: '5', name: 'Shortcut to Books', mimeType: 'application/vnd.google-apps.shortcut' },
       { id: '6', name: 'Old.mobi', mimeType: 'application/octet-stream' },
       { id: '7', name: 'A doc', mimeType: 'application/vnd.google-apps.document' },
+      { id: '8', name: 'Article.htm', mimeType: 'text/html' },
+      { id: '9', name: 'page.XHTML', mimeType: 'application/xhtml+xml' },
     ]);
-    expect(entries.map((e) => e.id)).toEqual(['1', '2', '3']);
+    expect(entries.map((e) => e.id)).toEqual(['1', '2', '3', '4', '8', '9']);
+    expect(entries.slice(3).map((e) => e.format)).toEqual(['txt', 'html', 'html']);
     expect(entries[1]).toMatchObject({ kind: 'book', format: 'epub', size: 1234, version: 'abc' });
     expect(entries[2]).toMatchObject({ kind: 'book', format: 'pdf', version: '7' });
   });
