@@ -14,7 +14,7 @@ Shelf is a free, installable web app that turns a folder in your Google Drive (s
 - **Check out and return.** Opening a book downloads it for offline reading; Return to Shelf removes the local copy whenever you like.
 - **A comfortable reader** with themes, fonts, paginated or scroll mode, and long-press dictionary lookup.
 - **Your place follows you.** Reading progress syncs between devices through a hidden folder in your own Google Drive.
-- **Installs like an app** on Android and desktop (Windows, Mac, Linux).
+- **Installs like an app** on Android and desktop (Windows, Mac, Linux). Updates download in the background; Shelf shows an **Update** button when one is ready (also in Settings).
 
 iPhone and iPad are not supported.
 
