@@ -53,6 +53,14 @@
     go(['read', e.id], { name: e.name, size: String(e.size ?? ''), v: e.version });
   }
 
+  // List or Covers, remembered per device.
+  type View = 'covers' | 'list';
+  let view = $state<View>(localStorage.getItem('library:view') === 'list' ? 'list' : 'covers');
+  function toggleView() {
+    view = view === 'covers' ? 'list' : 'covers';
+    localStorage.setItem('library:view', view);
+  }
+
   const stem = (name: string) => name.replace(/\.(epub|pdf)$/i, '');
   const folders = $derived(listing.entries.filter((e) => e.kind === 'folder'));
   const books = $derived(listing.entries.filter((e) => e.kind !== 'folder'));
@@ -98,6 +106,9 @@
       <a class="button icon" href={folderHref(trail[trail.length - 2]?.id ?? root.id)} aria-label="Up one folder"><Icon name="back" /></a>
     {/if}
     <h1>{folder.name}</h1>
+    <button class="icon" onclick={toggleView} aria-label={view === 'covers' ? 'Show as a list' : 'Show covers'} title={view === 'covers' ? 'List' : 'Covers'}>
+      <Icon name={view === 'covers' ? 'list' : 'grid'} />
+    </button>
     <button class="icon" onclick={() => listing.refresh()} aria-label="Refresh" disabled={listing.loading}><Icon name="refresh" /></button>
     <a class="button icon" href={href(['settings'])} aria-label="Settings"><Icon name="gear" /></a>
   </header>
@@ -161,7 +172,23 @@
           {/each}
         </ul>
       {/if}
-      {#if books.length}
+      {#if books.length && view === 'list'}
+        <ul class="rows" class:after={folders.length}>
+          {#each books as e (e.id)}
+            {@const p = $allProgress.get(keyOf(e))}
+            <li>
+              <button class="row" class:dim={unavailable(e)} onclick={() => openBook(e)}>
+                <span class="glyph"><Icon name={e.format === 'pdf' ? 'pdf' : 'book'} /></span>
+                <span class="name">{stem(e.name)}</span>
+                <span class="meta">
+                  {#if here(e)}<span class="here-badge" title="On this device: opens offline"><Icon name="check" size={14} /></span>{/if}
+                  {#if p?.finished}Finished · {:else if p && p.percent > 0}{Math.round(p.percent * 100)}% · {/if}{(e.format ?? formatFromName(e.name))?.toUpperCase()} · {formatSize(e.size)}
+                </span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else if books.length}
         <ul class="grid">
           {#each books as e (e.id)}
             {@const p = $allProgress.get(keyOf(e))}
@@ -206,7 +233,8 @@
     grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     gap: 1.1rem 0.9rem;
   }
-  .rows + .grid { border-top: 1px solid var(--line); }
+  .rows + .grid, .rows.after { border-top: 1px solid var(--line); }
+  .here-badge { display: inline-flex; vertical-align: -2px; color: var(--accent); margin-right: 0.2rem; }
   .tile {
     display: flex;
     flex-direction: column;

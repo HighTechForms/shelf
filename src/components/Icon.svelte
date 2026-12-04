@@ -1,5 +1,5 @@
 <script lang="ts">
-  type Name = 'back' | 'folder' | 'book' | 'pdf' | 'gear' | 'refresh' | 'close' | 'check' | 'copy' | 'external' | 'chevron';
+  type Name = 'back' | 'folder' | 'book' | 'pdf' | 'gear' | 'refresh' | 'close' | 'check' | 'copy' | 'external' | 'chevron' | 'grid' | 'list' | 'contents';
   let { name, size = 22 }: { name: Name; size?: number } = $props();
 
   const paths: Record<Name, string> = {
@@ -15,6 +15,9 @@
     copy: 'M9 9h10v10H9zM5 15V5h10',
     external: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
     chevron: 'M9 5l7 7-7 7',
+    grid: 'M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z',
+    list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+    contents: 'M4 6h16M4 12h10M4 18h13',
   };
 </script>
 
