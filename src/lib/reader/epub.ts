@@ -4,6 +4,8 @@ import '$foliate/view.js';
 import type { View } from '$foliate/view.js';
 
 export interface EpubReader {
+  /** Go to a CFI. */
+  goTo(cfi: string): Promise<void>;
   next(): Promise<void>;
   prev(): Promise<void>;
   destroy(): void;
@@ -146,6 +148,7 @@ export async function openEpub(container: HTMLElement, file: File, opts: EpubOpt
   }
 
   return {
+    goTo: async (cfi) => { await view.goTo(cfi); },
     next: () => view.goRight(),
     prev: () => view.goLeft(),
     destroy() {

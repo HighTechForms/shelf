@@ -4,7 +4,9 @@
   import { onDestroy, onMount } from 'svelte';
   import { source, describeError, authState, formatFromName, type Problem } from '$lib/sources';
   import { bookKey } from '$lib/storage/books';
-  import { getProgress, pdfPage, pdfPosition, ProgressRecorder } from '$lib/library/progress';
+  import { allProgress, deviceId, getProgress, pdfPage, pdfPosition, ProgressRecorder, type Progress } from '$lib/library/progress';
+  import { pullBook, syncSoon } from '$lib/sync/progress';
+  import type { EpubReader } from '$lib/reader/epub';
   import { checkOut, NotOnDeviceError } from '$lib/library/checkout';
   import { openEpub } from '$lib/reader/epub';
   import type { PdfMode, PdfReader } from '$lib/reader/pdf';
@@ -25,6 +27,12 @@
   const format = $derived(formatFromName(name) ?? 'epub');
   let controller: AbortController | null = null;
   let recorder: ProgressRecorder | null = null;
+  let epub: EpubReader | null = null;
+  /** Where the reader is now, to compare with other devices. */
+  let here = $state.raw({ position: '', percent: 0 });
+  /** Another device's newer position, offered as "Jump there?". */
+  let elsewhere = $state<Progress | null>(null);
+  let unsubProgress: (() => void) | null = null;
 
   let phase = $state<'downloading' | 'opening' | 'reading' | 'error' | 'reconnect'>('opening');
   let loaded = $state(0);
@@ -57,7 +65,7 @@
       const key = bookKey(source.kind, fileId);
       const saved = await getProgress(key);
       recorder?.close();
-      recorder = new ProgressRecorder(key, title);
+      recorder = new ProgressRecorder(key, title, () => syncSoon());
       const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back([]); };
       if (format === 'pdf') {
         // PDF.js is big, so it loads only when a PDF is opened.
@@ -70,17 +78,19 @@
           onPage: (p, t) => {
             page = p;
             pages = t;
-            recorder?.at(pdfPosition(p), t > 1 ? (p - 1) / (t - 1) : 1);
+            here = { position: pdfPosition(p), percent: t > 1 ? (p - 1) / (t - 1) : 1 };
+            recorder?.at(here.position, here.percent);
           },
           onKey,
         });
       } else {
         const file = new File([blob], name, { type: 'application/epub+zip' });
-        reader = await openEpub(host, file, {
+        reader = epub = await openEpub(host, file, {
           startAt: saved?.position?.startsWith('epubcfi(') ? saved.position : undefined,
           onCenterTap: () => toggleChrome(),
           onRelocate: (f, cfi) => {
             percent = Math.round(f * 100);
+            here = { position: cfi, percent: f };
             recorder?.at(cfi, f);
           },
           onKey,
@@ -88,6 +98,8 @@
       }
       phase = 'reading';
       hideChromeSoon();
+      watchOtherDevices(key, saved);
+      pullBook(key);
     } catch (e) {
       if (e instanceof NotOnDeviceError) {
         problem = { code: 'offline', title: 'This book isn’t on this device yet', message: 'You’re offline, and this book hasn’t been downloaded here. Open it once while online and Shelf keeps a copy for offline reading.' };
@@ -103,6 +115,32 @@
         problem = p.code === 'unknown' ? { ...p, title: 'Couldn’t open this book' } : p;
         phase = 'error';
       }
+    }
+  }
+
+  /** Offer to jump when another device saves a newer, different position. */
+  function watchOtherDevices(key: string, openedWith: Progress | undefined) {
+    unsubProgress?.();
+    let newest = openedWith?.updatedAt ?? '';
+    unsubProgress = allProgress.subscribe((all) => {
+      const p = all.get(key);
+      if (!p || p.updatedAt <= newest) return;
+      newest = p.updatedAt;
+      if (p.deviceId === deviceId || p.position === here.position) return;
+      if (Math.abs(p.percent - here.percent) < 0.002) return; // the same page, near enough
+      elsewhere = p;
+    });
+  }
+
+  async function jumpElsewhere() {
+    const p = elsewhere;
+    elsewhere = null;
+    if (!p) return;
+    if (format === 'pdf') {
+      const n = pdfPage(p.position);
+      if (n) pdf?.goToPage(n);
+    } else if (p.position.startsWith('epubcfi(')) {
+      await epub?.goTo(p.position);
     }
   }
 
@@ -138,7 +176,8 @@
   onDestroy(() => {
     controller?.abort();
     clearTimeout(chromeTimer);
-    recorder?.close();
+    unsubProgress?.();
+    recorder?.close().then(() => syncSoon());
     reader?.destroy();
   });
 
@@ -169,6 +208,17 @@
           </div>
         {/if}
       </div>
+    </div>
+  {/if}
+
+  {#if phase === 'reading' && elsewhere}
+    <div class="elsewhere" role="status">
+      <span>
+        {#if elsewhere.percent > here.percent}You’re further along on your {elsewhere.device}{:else}Your {elsewhere.device} was last{/if}
+        at {Math.round(elsewhere.percent * 100)}%.
+      </span>
+      <button onclick={jumpElsewhere}>Jump there</button>
+      <button class="secondary" onclick={() => (elsewhere = null)}>Stay here</button>
     </div>
   {/if}
 
@@ -244,4 +294,23 @@
     padding: 0.6rem 1rem calc(var(--safe-bottom) + 0.6rem);
   }
   .chrome .muted { color: #5d6b73; }
+  .elsewhere {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--safe-bottom) + 4.5rem);
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    width: max-content;
+    max-width: calc(100% - 2rem);
+    padding: 0.6rem 0.75rem 0.6rem 1rem;
+    background: #fffdf8;
+    color: #1f2a30;
+    border-radius: var(--radius);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  }
+  .elsewhere span { flex: 1 1 12rem; }
 </style>

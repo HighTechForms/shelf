@@ -18,6 +18,8 @@ export interface Progress {
   updatedAt: string;
   /** Which device wrote it, for "You're further along on your phone". */
   device: string;
+  /** Random id of the device that wrote it, to tell this device's own records apart. */
+  deviceId?: string;
   /** Pending upload to the app folder (local only; never synced). */
   dirty?: boolean;
 }
@@ -56,6 +58,16 @@ export function pdfPage(position: string | undefined): number | undefined {
   const n = position?.startsWith('page:') ? Number(position.slice(5)) : NaN;
   return Number.isInteger(n) && n > 0 ? n : undefined;
 }
+
+/** This device's random id (kept in localStorage). */
+export const deviceId: string = (() => {
+  let id = localStorage.getItem('shelf:deviceId');
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('shelf:deviceId', id);
+  }
+  return id;
+})();
 
 /** A short, human name for this device: "Android phone", "Windows PC"… */
 export function deviceName(): string {
@@ -119,6 +131,7 @@ export class ProgressRecorder {
       finished: false,
       updatedAt: new Date().toISOString(),
       device: deviceName(),
+      deviceId,
       dirty: true,
     };
     const old = await getProgress(this.#book);

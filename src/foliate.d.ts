@@ -3,6 +3,7 @@ declare module '$foliate/view.js' {
   export class View extends HTMLElement {
     open(book: Blob | File): Promise<void>;
     init(opts: { lastLocation?: string; showTextStart?: boolean }): Promise<void>;
+    goTo(target: string | number): Promise<void>;
     close(): void;
     next(distance?: number): Promise<void>;
     prev(distance?: number): Promise<void>;

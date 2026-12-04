@@ -50,6 +50,8 @@ export interface SourceAdapter {
   appData: {
     read(name: string): Promise<string | null>;
     write(name: string, body: string): Promise<void>;
+    /** Files whose names start with `prefix`, with their last-modified time. */
+    list(prefix: string): Promise<{ name: string; modified: string }[]>;
   };
 }
 

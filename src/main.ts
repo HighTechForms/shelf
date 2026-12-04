@@ -8,6 +8,7 @@ import { back } from '$lib/router';
 import { initUpdates } from '$lib/update';
 import { loadBooks } from '$lib/storage/books';
 import { loadProgress } from '$lib/library/progress';
+import { initSync } from '$lib/sync/progress';
 
 // Native feel: no browser context menu outside text fields.
 document.addEventListener('contextmenu', (e) => {
@@ -30,6 +31,7 @@ async function start() {
   log('app-start', __APP_VERSION__);
   mount(App, { target: document.getElementById('app')! });
   initUpdates();
+  initSync();
   // Warm up Google sign-in so a later renewal opens its window quickly.
   preloadSignIn().catch(() => {});
 }

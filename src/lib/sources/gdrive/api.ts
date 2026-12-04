@@ -130,7 +130,36 @@ export async function downloadFile(fileId: string, opts: DownloadOptions = {}): 
 
 // --- Hidden app-data folder -------------------------------------------------
 
+/** File ids by name, so a write is one call once the file is known. */
+const appIds = new Map<string, string>();
+
+/** Files in the app folder whose names start with `prefix`. */
+export async function appDataList(prefix: string): Promise<{ name: string; modified: string }[]> {
+  const out: { name: string; modified: string }[] = [];
+  let pageToken = '';
+  do {
+    const params = new URLSearchParams({
+      q: `name contains '${escapeQ(prefix)}' and trashed = false`,
+      spaces: 'appDataFolder',
+      fields: 'nextPageToken, files(id, name, modifiedTime)',
+      pageSize: '1000',
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+    const res = await driveFetch(`${API}/files?${params}`, {}, 'app folder');
+    const data = (await res.json()) as { nextPageToken?: string; files?: { id: string; name: string; modifiedTime?: string }[] };
+    for (const f of data.files ?? []) {
+      if (!f.name.startsWith(prefix)) continue; // 'contains' matches anywhere
+      appIds.set(f.name, f.id);
+      out.push({ name: f.name, modified: f.modifiedTime ?? '' });
+    }
+    pageToken = data.nextPageToken ?? '';
+  } while (pageToken);
+  return out;
+}
+
 async function findAppFile(name: string): Promise<string | null> {
+  const known = appIds.get(name);
+  if (known) return known;
   const params = new URLSearchParams({
     q: `name = '${escapeQ(name)}' and trashed = false`,
     spaces: 'appDataFolder',
@@ -139,36 +168,51 @@ async function findAppFile(name: string): Promise<string | null> {
   });
   const res = await driveFetch(`${API}/files?${params}`, {}, 'app folder');
   const data = (await res.json()) as { files?: { id: string }[] };
-  return data.files?.[0]?.id ?? null;
+  const id = data.files?.[0]?.id ?? null;
+  if (id) appIds.set(name, id);
+  return id;
 }
 
 export async function appDataRead(name: string): Promise<string | null> {
   const id = await findAppFile(name);
   if (!id) return null;
-  const res = await driveFetch(`${API}/files/${id}?alt=media`, {}, 'app folder');
-  return res.text();
+  try {
+    const res = await driveFetch(`${API}/files/${id}?alt=media`, {}, 'app folder');
+    return await res.text();
+  } catch (e) {
+    if (e instanceof DriveError && e.status === 404) appIds.delete(name);
+    throw e;
+  }
 }
 
 export async function appDataWrite(name: string, body: string): Promise<void> {
   const id = await findAppFile(name);
   if (id) {
-    await driveFetch(`${UPLOAD}/files/${id}?uploadType=media`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-    }, 'app folder');
-    return;
+    try {
+      await driveFetch(`${UPLOAD}/files/${id}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      }, 'app folder');
+      return;
+    } catch (e) {
+      // Deleted elsewhere since we cached its id: create it again below.
+      if (!(e instanceof DriveError && e.status === 404)) throw e;
+      appIds.delete(name);
+    }
   }
   const boundary = `shelf${crypto.randomUUID().replace(/-/g, '')}`;
   const metadata = JSON.stringify({ name, parents: ['appDataFolder'], mimeType: 'application/json' });
   const multipart =
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
     `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
-  await driveFetch(`${UPLOAD}/files?uploadType=multipart`, {
+  const res = await driveFetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
     method: 'POST',
     headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
     body: multipart,
   }, 'app folder');
+  const created = (await res.json().catch(() => null)) as { id?: string } | null;
+  if (created?.id) appIds.set(name, created.id);
 }
 
 export { DriveError };

@@ -1,6 +1,6 @@
 import type { SourceAdapter, FolderRef, FileRef, DownloadOptions } from '../types';
 import { signInInteractive, getToken } from './auth';
-import { about, listFolder, downloadFile, appDataRead, appDataWrite } from './api';
+import { about, listFolder, downloadFile, appDataRead, appDataWrite, appDataList } from './api';
 
 export const gdrive: SourceAdapter = {
   kind: 'gdrive',
@@ -9,5 +9,5 @@ export const gdrive: SourceAdapter = {
   topFolder: () => ({ id: 'root', name: 'My Drive' }),
   list: (folder: FolderRef) => listFolder(folder.id),
   download: (file: FileRef, opts?: DownloadOptions) => downloadFile(file.id, opts),
-  appData: { read: appDataRead, write: appDataWrite },
+  appData: { read: appDataRead, write: appDataWrite, list: appDataList },
 };

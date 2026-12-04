@@ -29,6 +29,8 @@ export type PdfMode = 'paged' | 'scroll';
 export interface PdfReader {
   /** Switch views, staying on the same page. */
   setMode(mode: PdfMode): void;
+  /** Go to a page, 1-based. */
+  goToPage(page: number): void;
   destroy(): void;
 }
 
@@ -61,6 +63,7 @@ interface Ctx {
 interface PdfView {
   /** Current page, 1-based. */
   page(): number;
+  goTo(page: number): void;
   /** Handle a key; return false to let the reader see it. */
   key(ev: KeyboardEvent): boolean;
   destroy(): void;
@@ -109,6 +112,9 @@ export async function openPdf(container: HTMLElement, data: Uint8Array, opts: Pd
       const page = view.page();
       view.destroy();
       view = next === 'paged' ? pagedView(ctx, page) : scrollView(ctx, page);
+    },
+    goToPage(page) {
+      view.goTo(Math.max(1, Math.min(ctx.total, page)));
     },
     destroy() {
       window.removeEventListener('keydown', onKey);
@@ -335,6 +341,7 @@ function pagedView(ctx: Ctx, startPage: number): PdfView {
 
   return {
     page: () => index + 1,
+    goTo: (page) => show(page - 1),
     key(ev) {
       switch (ev.key) {
         case 'ArrowRight': case 'ArrowDown': case 'PageDown': turn(1); return true;
@@ -524,6 +531,7 @@ function scrollView(ctx: Ctx, startPage: number): PdfView {
 
   return {
     page: currentPage,
+    goTo: goToPage,
     key(ev) {
       switch (ev.key) {
         case 'PageDown': case 'ArrowRight': scroller.scrollBy({ top: screenful() }); return true;

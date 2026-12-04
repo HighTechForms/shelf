@@ -105,6 +105,7 @@ interface SourceAdapter {
   appData: {                            // hidden app-only folder for sync
     read(name: string): Promise<string | null>;
     write(name: string, body: string): Promise<void>;
+    list(prefix: string): Promise<{ name: string; modified: string }[]>;  // e.g. all progress files
   };
 }
 
